@@ -1,0 +1,125 @@
+app:
+  name: Markdown
+  title: "%{name} - Markdown"
+tab:
+  start: Start
+doc:
+  untitled: Untitled
+  untitled_n: "Untitled %{n}"
+menu:
+  file: File
+  edit: Edit
+  view: View
+  help: Help
+  language: Language
+act:
+  new_tab: New tab
+  new_window: New window
+  open: Open…
+  recent: Recent files
+  no_recent: No recent files
+  clear_recent: Clear the list
+  save: Save
+  save_as: Save as…
+  export_html: Export as HTML…
+  reload: Reload
+  open_folder: Open containing folder
+  copy_path: Copy file path
+  close_tab: Close tab
+  close_window: Close window
+  undo: Undo
+  redo: Redo
+  cut: Cut
+  copy: Copy
+  paste: Paste
+  select_all: Select all
+  find: Find
+  find_next: Find next
+  find_prev: Find previous
+  format: Format
+  bold: Bold
+  italic: Italic
+  inline_code: Inline code
+  link: Link
+  toggle_mode: Switch between reading and editing
+  outline: Outline
+  status_bar: Status bar
+  zoom: Zoom
+  zoom_in: Zoom in
+  zoom_out: Zoom out
+  zoom_reset: Restore default zoom
+  about: About Markdown
+mode:
+  view: View
+  edit: Edit
+  split: Split
+outline:
+  title: Outline
+  empty: No headings in this document.
+find:
+  hint: Find
+  none: No results
+  count: "%{n} found"
+  close: Close (Esc)
+alert:
+  note: Note
+  tip: Tip
+  important: Important
+  warning: Warning
+  caution: Caution
+preview:
+  image: image
+  image_missing: "Image not found: %{name}"
+  image_web: "Image on the web: %{name}"
+  copy_code: Copy
+  toggle_task: Tick / untick (changes the file)
+ctx:
+  open_link: Open link
+  copy_link: Copy link address
+  open_image: Open image
+  copy_image_path: Copy image path
+  edit_source: Edit the source
+edit:
+  bold_text: bold text
+  italic_text: italic text
+  link_text: link text
+status:
+  words: "%{n} words"
+  ln_col: "Ln %{l}, Col %{c}"
+  footnote: Footnote
+  missing: The file is gone from the disk
+conflict:
+  text: "“%{name}” was changed by another program, and you have unsaved changes here."
+  reload: Load the file
+  keep: Keep my changes
+unsaved:
+  title: Save your changes?
+  one: "“%{name}” has unsaved changes."
+  many: "%{n} documents have unsaved changes:"
+  save: Save
+  dont_save: Don't save
+  cancel: Cancel
+welcome:
+  tagline: Read and write Markdown, one tab per file.
+  open: Open a file…
+  new: New document
+  recent: Recent files
+  no_recent: Files you open show up here.
+toast:
+  exported: "Exported to %{p}"
+err:
+  open: "Cannot open %{p}: %{e}"
+  save: "Cannot save %{p}: %{e}"
+  is_dir: "%{p} is a folder."
+  link_missing: "Not found: %{p}"
+dlg:
+  ok: OK
+  filter_md: Markdown documents
+  filter_txt: Text documents
+  filter_html: Web pages
+  filter_all: All files
+about:
+  title: About Markdown
+  version: "Version %{v}"
+  desc: A Windows 11 style Markdown viewer and editor for Linux, written with egui.
+  license: "Free software · GPL-3.0-or-later"

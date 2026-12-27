@@ -1,0 +1,125 @@
+app:
+  name: Markdown
+  title: "%{name} - Markdown"
+tab:
+  start: Bắt đầu
+doc:
+  untitled: Không tên
+  untitled_n: "Không tên %{n}"
+menu:
+  file: Tệp
+  edit: Sửa
+  view: Xem
+  help: Trợ giúp
+  language: Ngôn ngữ
+act:
+  new_tab: Tab mới
+  new_window: Cửa sổ mới
+  open: Mở…
+  recent: Tệp gần đây
+  no_recent: Chưa có tệp nào
+  clear_recent: Xoá danh sách
+  save: Lưu
+  save_as: Lưu thành…
+  export_html: Xuất ra HTML…
+  reload: Tải lại
+  open_folder: Mở thư mục chứa tệp
+  copy_path: Sao chép đường dẫn tệp
+  close_tab: Đóng tab
+  close_window: Đóng cửa sổ
+  undo: Hoàn tác
+  redo: Làm lại
+  cut: Cắt
+  copy: Sao chép
+  paste: Dán
+  select_all: Chọn tất cả
+  find: Tìm
+  find_next: Tìm tiếp
+  find_prev: Tìm lùi
+  format: Định dạng
+  bold: Đậm
+  italic: Nghiêng
+  inline_code: Mã trong dòng
+  link: Liên kết
+  toggle_mode: Chuyển giữa đọc và soạn
+  outline: Mục lục
+  status_bar: Thanh trạng thái
+  zoom: Thu phóng
+  zoom_in: Phóng to
+  zoom_out: Thu nhỏ
+  zoom_reset: Cỡ mặc định
+  about: Giới thiệu Markdown
+mode:
+  view: Xem
+  edit: Sửa
+  split: Chia đôi
+outline:
+  title: Mục lục
+  empty: Tài liệu này chưa có tiêu đề nào.
+find:
+  hint: Tìm
+  none: Không thấy
+  count: "Thấy %{n}"
+  close: Đóng (Esc)
+alert:
+  note: Ghi chú
+  tip: Mẹo
+  important: Quan trọng
+  warning: Cảnh báo
+  caution: Thận trọng
+preview:
+  image: ảnh
+  image_missing: "Không tìm thấy ảnh: %{name}"
+  image_web: "Ảnh trên mạng: %{name}"
+  copy_code: Sao chép
+  toggle_task: Đánh dấu / bỏ đánh dấu (sửa vào tệp)
+ctx:
+  open_link: Mở liên kết
+  copy_link: Sao chép địa chỉ liên kết
+  open_image: Mở ảnh
+  copy_image_path: Sao chép đường dẫn ảnh
+  edit_source: Sửa mã nguồn
+edit:
+  bold_text: chữ đậm
+  italic_text: chữ nghiêng
+  link_text: chữ liên kết
+status:
+  words: "%{n} từ"
+  ln_col: "Dòng %{l}, Cột %{c}"
+  footnote: Chú thích
+  missing: Tệp không còn trên đĩa
+conflict:
+  text: "“%{name}” vừa bị chương trình khác sửa, trong khi ở đây có thay đổi chưa lưu."
+  reload: Tải tệp
+  keep: Giữ bản của tôi
+unsaved:
+  title: Lưu thay đổi?
+  one: "“%{name}” có thay đổi chưa lưu."
+  many: "%{n} tài liệu có thay đổi chưa lưu:"
+  save: Lưu
+  dont_save: Không lưu
+  cancel: Huỷ
+welcome:
+  tagline: Đọc và soạn Markdown, mỗi tệp một tab.
+  open: Mở tệp…
+  new: Tài liệu mới
+  recent: Tệp gần đây
+  no_recent: Các tệp bạn mở sẽ hiện ở đây.
+toast:
+  exported: "Đã xuất ra %{p}"
+err:
+  open: "Không mở được %{p}: %{e}"
+  save: "Không lưu được %{p}: %{e}"
+  is_dir: "%{p} là thư mục."
+  link_missing: "Không tìm thấy: %{p}"
+dlg:
+  ok: OK
+  filter_md: Tài liệu Markdown
+  filter_txt: Tài liệu văn bản
+  filter_html: Trang web
+  filter_all: Tất cả tệp
+about:
+  title: Giới thiệu Markdown
+  version: "Phiên bản %{v}"
+  desc: Trình xem và soạn Markdown kiểu Windows 11 cho Linux, viết bằng egui.
+  license: "Phần mềm tự do · GPL-3.0-or-later"

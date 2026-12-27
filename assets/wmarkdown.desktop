@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown
+GenericName=Markdown Viewer and Editor
+GenericName[vi]=Trình xem và soạn Markdown
+Comment=Read and write Markdown files, one tab per file
+Comment[vi]=Đọc và soạn tệp Markdown, mỗi tệp một tab
+Exec=wmd %F
+Icon=wmarkdown
+Terminal=false
+StartupNotify=true
+StartupWMClass=wmarkdown
+Categories=Office;TextEditor;Utility;
+Keywords=markdown;md;readme;viewer;editor;preview;
+MimeType=text/markdown;text/x-markdown;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New window
+Name[vi]=Cửa sổ mới
+Exec=wmd --new-window
