@@ -22,6 +22,7 @@ act:
   save: Save
   save_as: Save as…
   export_html: Export as HTML…
+  export_pdf: Export as PDF…
   reload: Reload
   open_folder: Open containing folder
   copy_path: Copy file path
@@ -107,7 +108,9 @@ welcome:
   no_recent: Files you open show up here.
 toast:
   exported: "Exported to %{p}"
+  exporting_pdf: "Exporting PDF…"
 err:
+  pdf_tool: "PDF export needs Chromium, Google Chrome, Microsoft Edge, Brave, wkhtmltopdf or WeasyPrint."
   open: "Cannot open %{p}: %{e}"
   save: "Cannot save %{p}: %{e}"
   is_dir: "%{p} is a folder."
@@ -117,6 +120,7 @@ dlg:
   filter_md: Markdown documents
   filter_txt: Text documents
   filter_html: Web pages
+  filter_pdf: PDF documents
   filter_all: All files
 about:
   title: About Markdown

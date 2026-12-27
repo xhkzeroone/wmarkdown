@@ -49,8 +49,12 @@ xdg-mime default wmarkdown.desktop text/markdown
 - Outline in a sidebar, built from the headings; click to jump. The heading in view is marked.
 - Find (Ctrl+F, F3, Shift+F3) in the preview and the editor, all matches highlighted.
 - Zoom (Ctrl + / Ctrl − / Ctrl+0, or Ctrl+wheel).
-- Save, Save As, export to HTML (with highlighted code and a light/dark stylesheet). Keeps the
-  file's line endings (LF or CRLF) and BOM.
+- Save, Save As. Keeps the file's line endings (LF or CRLF) and BOM.
+- Export to HTML (one page with highlighted code and a light/dark stylesheet) or to PDF (A4, or
+  Letter where the locale uses it). PDF export prints that page with a Chromium-based browser
+  without opening a window (Chromium, Google Chrome, Microsoft Edge, Brave, Vivaldi; its own
+  temporary profile, so an open browser is not touched), or with `wkhtmltopdf` or
+  `weasyprint`; one of them must be installed.
 - A file changed outside the app reloads by itself; if it has unsaved changes too, a bar asks
   which one to keep.
 - Closing a tab or the window with unsaved changes asks first (Save, Don't save, Cancel).
@@ -70,7 +74,7 @@ xdg-mime default wmarkdown.desktop text/markdown
 | Ctrl+N / Ctrl+Shift+N | New tab / new window |
 | Ctrl+O | Open |
 | Ctrl+S / Ctrl+Shift+S | Save / Save As |
-| Ctrl+Shift+E | Export to HTML |
+| Ctrl+Shift+E / Ctrl+Shift+P | Export to HTML / PDF |
 | F5 | Reload from disk |
 | Ctrl+W / Ctrl+Shift+W | Close tab / close window |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |

@@ -124,6 +124,8 @@ pub struct App {
     pending_link: Option<String>,
     recent_checked: Instant,
     stats: (String, u64, usize),
+    /// a PDF being printed: its file, the result
+    pdf_job: Option<(PathBuf, std::sync::mpsc::Receiver<Result<(), String>>)>,
 }
 
 fn cmd() -> Modifiers {
@@ -291,6 +293,7 @@ impl App {
             pending_link: None,
             recent_checked: Instant::now(),
             stats: (String::new(), 0, 0),
+            pdf_job: None,
         };
         // tabs of the last session (same file twice: one tab)
         for r in &found.tabs {
@@ -700,7 +703,7 @@ impl App {
             }
             dialogs::Kind::Export(id) => {
                 if let (Some(f), Some(d)) = (paths.first(), self.docs.iter().find(|d| d.id == id)) {
-                    let page = crate::export::html(&d.title(), &d.text);
+                    let page = crate::export::html(&d.title(), &d.text, None);
                     match doc::write_atomic(f, page.as_bytes()) {
                         Ok(()) => {
                             self.toast = Some((tr!("toast.exported", p = tilde(f)), Instant::now()))
@@ -709,7 +712,59 @@ impl App {
                     }
                 }
             }
+            dialogs::Kind::ExportPdf(id) => {
+                if let (Some(f), Some(d)) = (paths.first(), self.docs.iter().find(|d| d.id == id)) {
+                    let f = if f.extension().is_none() {
+                        f.with_extension("pdf")
+                    } else {
+                        f.clone()
+                    };
+                    let (title, text, base) = (d.title(), d.text.clone(), d.base_dir());
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let c = ctx.clone();
+                    let out = f.clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(crate::export::pdf(&title, &text, base.as_deref(), &out));
+                        c.request_repaint();
+                    });
+                    self.pdf_job = Some((f.clone(), rx));
+                    self.toast = Some((tr!("toast.exporting_pdf"), Instant::now()));
+                }
+            }
         }
+    }
+
+    /// The PDF printed on a thread: say where it went.
+    fn poll_pdf(&mut self) {
+        let Some((f, rx)) = &self.pdf_job else { return };
+        let Ok(r) = rx.try_recv() else { return };
+        let f = f.clone();
+        self.pdf_job = None;
+        match r {
+            Ok(()) => self.toast = Some((tr!("toast.exported", p = tilde(&f)), Instant::now())),
+            Err(e) => self.error = Some(tr!("err.save", p = tilde(&f), e = e)),
+        }
+    }
+
+    fn export_pdf(&mut self, ctx: &egui::Context) {
+        if self.file_dlg.is_some() || self.pdf_job.is_some() {
+            return;
+        }
+        if !crate::export::pdf_available() {
+            self.error = Some(tr!("err.pdf_tool"));
+            return;
+        }
+        let d = &self.docs[self.active];
+        let start = match &d.path {
+            Some(p) => p.with_extension("pdf"),
+            None => home().join(format!("{}.pdf", d.title())),
+        };
+        self.file_dlg = Some(dialogs::spawn(
+            ctx,
+            dialogs::Kind::ExportPdf(d.id.clone()),
+            &start,
+            &tr!("act.export_pdf"),
+        ));
     }
 
     /// Closing the window after "Save": save what has a file, ask names for the rest.
@@ -1003,6 +1058,7 @@ impl App {
                 self.save_as(ctx, i, false);
             }
             ExportHtml => self.export_html(ctx),
+            ExportPdf => self.export_pdf(ctx),
             Reload => {
                 let d = self.doc();
                 if let Err(e) = d.reload() {
@@ -1112,6 +1168,7 @@ impl App {
             (cs, Key::N, NewWindow),
             (cs, Key::S, SaveAs),
             (cs, Key::E, ExportHtml),
+            (cs, Key::P, ExportPdf),
             (cs, Key::W, CloseWindow),
             (cs, Key::O, ToggleOutline),
             (cs, Key::Tab, PrevTab),
@@ -1286,6 +1343,7 @@ impl eframe::App for App {
         }
         self.handle_drops(&ctx);
         self.poll_file_dialog(&ctx);
+        self.poll_pdf();
         for a in std::mem::take(&mut self.pending) {
             self.run(&ctx, a);
         }
@@ -2290,6 +2348,12 @@ impl App {
                             .clicked()
                             {
                                 act.push(Action::ExportHtml);
+                                chosen = true;
+                            }
+                            if ctxmenu::item(ui, None, &tr!("act.export_pdf"), "Ctrl+Shift+P", true)
+                                .clicked()
+                            {
+                                act.push(Action::ExportPdf);
                                 chosen = true;
                             }
                         }

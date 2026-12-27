@@ -22,6 +22,7 @@ act:
   save: Lưu
   save_as: Lưu thành…
   export_html: Xuất ra HTML…
+  export_pdf: Xuất ra PDF…
   reload: Tải lại
   open_folder: Mở thư mục chứa tệp
   copy_path: Sao chép đường dẫn tệp
@@ -107,7 +108,9 @@ welcome:
   no_recent: Các tệp bạn mở sẽ hiện ở đây.
 toast:
   exported: "Đã xuất ra %{p}"
+  exporting_pdf: "Đang xuất PDF…"
 err:
+  pdf_tool: "Xuất PDF cần Chromium, Google Chrome, Microsoft Edge, Brave, wkhtmltopdf hoặc WeasyPrint."
   open: "Không mở được %{p}: %{e}"
   save: "Không lưu được %{p}: %{e}"
   is_dir: "%{p} là thư mục."
@@ -117,6 +120,7 @@ dlg:
   filter_md: Tài liệu Markdown
   filter_txt: Tài liệu văn bản
   filter_html: Trang web
+  filter_pdf: Tài liệu PDF
   filter_all: Tất cả tệp
 about:
   title: Giới thiệu Markdown

@@ -13,6 +13,8 @@ pub enum Kind {
     },
     /// Export tab `id` as HTML.
     Export(String),
+    /// Export tab `id` as PDF.
+    ExportPdf(String),
 }
 
 pub struct Pending {
@@ -36,11 +38,17 @@ fn has(cmd: &str) -> bool {
         .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(cmd).is_file()))
 }
 
-fn filter_kde(html: bool) -> String {
-    if html {
+fn filter_kde(kind: &Kind) -> String {
+    if matches!(kind, Kind::Export(_)) {
         format!(
             "*.html *.htm|{}\n*|{}",
             tr!("dlg.filter_html"),
+            tr!("dlg.filter_all")
+        )
+    } else if matches!(kind, Kind::ExportPdf(_)) {
+        format!(
+            "*.pdf|{}\n*|{}",
+            tr!("dlg.filter_pdf"),
             tr!("dlg.filter_all")
         )
     } else {
@@ -59,7 +67,7 @@ pub fn spawn(ctx: &egui::Context, kind: Kind, start: &Path, title: &str) -> Pend
     let start = start.to_path_buf();
     let title = title.to_string();
     let save = !matches!(kind, Kind::Open);
-    let filter = filter_kde(matches!(kind, Kind::Export(_)));
+    let filter = filter_kde(&kind);
     std::thread::spawn(move || {
         let out = if has("kdialog") {
             let mut c = Command::new("kdialog");
