@@ -93,6 +93,8 @@ pub struct App {
     pending: Vec<Action>,
     find: FindBox,
     file_dlg: Option<dialogs::Pending>,
+    /// Main window, for opening file dialogs as its child.
+    window: Option<w11ui::filechooser::WindowRef>,
     prompt: Option<Prompt>,
     /// "Save all" while closing the window: continue with the next untitled tab.
     saving_for_close: bool,
@@ -265,6 +267,7 @@ impl App {
             pending: vec![],
             find: FindBox::default(),
             file_dlg: None,
+            window: None,
             prompt: None,
             saving_for_close: false,
             closing: false,
@@ -628,6 +631,7 @@ impl App {
             },
             &start,
             &tr!("act.save_as"),
+            self.window,
         ));
     }
 
@@ -645,6 +649,7 @@ impl App {
             dialogs::Kind::Export(d.id.clone()),
             &start,
             &tr!("act.export_html"),
+            self.window,
         ));
     }
 
@@ -658,12 +663,13 @@ impl App {
             dialogs::Kind::Open,
             &start,
             &tr!("act.open"),
+            self.window,
         ));
     }
 
     fn poll_file_dialog(&mut self, ctx: &egui::Context) {
-        let Some(p) = &self.file_dlg else { return };
-        let Some(paths) = p.poll() else { return };
+        let Some(p) = &mut self.file_dlg else { return };
+        let Some(paths) = p.poll(ctx) else { return };
         let p = self.file_dlg.take().unwrap();
         match p.kind {
             dialogs::Kind::Open => {
@@ -764,6 +770,7 @@ impl App {
             dialogs::Kind::ExportPdf(d.id.clone()),
             &start,
             &tr!("act.export_pdf"),
+            self.window,
         ));
     }
 
@@ -1342,6 +1349,7 @@ impl eframe::App for App {
             self.shortcuts(&ctx);
         }
         self.handle_drops(&ctx);
+        self.window = w11ui::filechooser::WindowRef::from_frame(frame);
         self.poll_file_dialog(&ctx);
         self.poll_pdf();
         for a in std::mem::take(&mut self.pending) {

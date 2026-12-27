@@ -1,8 +1,10 @@
-//! Native Open / Save As dialogs (kdialog on KDE, zenity elsewhere), run on a thread.
+//! Open / Save As / Export dialogs through `w11ui::filechooser`: the desktop's own dialog over
+//! xdg-desktop-portal (any desktop), or w11ui's dialog inside the app when there is no portal.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::mpsc::{Receiver, channel};
+
+use w11ui::filechooser::{self, FileChooser, Outcome, WindowRef};
+use w11ui::filedialog::Filter;
 
 pub enum Kind {
     Open,
@@ -19,90 +21,57 @@ pub enum Kind {
 
 pub struct Pending {
     pub kind: Kind,
-    rx: Receiver<Vec<PathBuf>>,
+    inner: filechooser::Pending,
 }
 
 impl Pending {
-    /// `Some(paths)` when the dialog closed (empty = cancelled).
-    pub fn poll(&self) -> Option<Vec<PathBuf>> {
-        match self.rx.try_recv() {
-            Ok(v) => Some(v),
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(vec![]),
-            Err(_) => None,
-        }
+    /// Call every frame. `Some(paths)` when the dialog closed (empty = cancelled).
+    pub fn poll(&mut self, ctx: &egui::Context) -> Option<Vec<PathBuf>> {
+        Some(match self.inner.poll(ctx)? {
+            Outcome::Accepted(s) => s.paths,
+            Outcome::Cancelled => vec![],
+        })
     }
 }
 
-fn has(cmd: &str) -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(cmd).is_file()))
-}
-
-fn filter_kde(kind: &Kind) -> String {
-    if matches!(kind, Kind::Export(_)) {
-        format!(
-            "*.html *.htm|{}\n*|{}",
-            tr!("dlg.filter_html"),
-            tr!("dlg.filter_all")
-        )
-    } else if matches!(kind, Kind::ExportPdf(_)) {
-        format!(
-            "*.pdf|{}\n*|{}",
-            tr!("dlg.filter_pdf"),
-            tr!("dlg.filter_all")
-        )
-    } else {
-        format!(
-            "*.md *.markdown *.mdown *.mkd|{}\n*.txt|{}\n*|{}",
-            tr!("dlg.filter_md"),
-            tr!("dlg.filter_txt"),
-            tr!("dlg.filter_all")
-        )
+fn filters(kind: &Kind) -> Vec<Filter> {
+    let all = Filter::globs(tr!("dlg.filter_all"), &["*"]);
+    match kind {
+        Kind::Export(_) => vec![
+            Filter::globs(tr!("dlg.filter_html"), &["*.html", "*.htm"]),
+            all,
+        ],
+        Kind::ExportPdf(_) => vec![Filter::globs(tr!("dlg.filter_pdf"), &["*.pdf"]), all],
+        _ => vec![
+            Filter::globs(
+                tr!("dlg.filter_md"),
+                &["*.md", "*.markdown", "*.mdown", "*.mkd"],
+            ),
+            Filter::globs(tr!("dlg.filter_txt"), &["*.txt"]),
+            all,
+        ],
     }
 }
 
-pub fn spawn(ctx: &egui::Context, kind: Kind, start: &Path, title: &str) -> Pending {
-    let (tx, rx) = channel();
-    let ctx = ctx.clone();
-    let start = start.to_path_buf();
-    let title = title.to_string();
-    let save = !matches!(kind, Kind::Open);
-    let filter = filter_kde(&kind);
-    std::thread::spawn(move || {
-        let out = if has("kdialog") {
-            let mut c = Command::new("kdialog");
-            c.arg("--title").arg(&title);
-            if save {
-                c.arg("--getsavefilename").arg(&start).arg(&filter);
-            } else {
-                c.args(["--multiple", "--separate-output", "--getopenfilename"])
-                    .arg(&start)
-                    .arg(&filter);
-            }
-            c.output()
-        } else {
-            let mut c = Command::new("zenity");
-            c.args(["--file-selection", "--title"])
-                .arg(&title)
-                .arg("--filename")
-                .arg(&start);
-            if save {
-                c.args(["--save", "--confirm-overwrite"]);
-            } else {
-                c.args(["--multiple", "--separator=\n"]);
-            }
-            c.output()
-        };
-        let paths = match out {
-            Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .filter(|l| !l.is_empty())
-                .map(PathBuf::from)
-                .collect(),
-            _ => vec![],
-        };
-        let _ = tx.send(paths);
-        ctx.request_repaint();
-    });
-    Pending { kind, rx }
+/// `start`: folder for Open, full path otherwise. `window`: the app's window, so the dialog
+/// opens as its child.
+pub fn spawn(
+    ctx: &egui::Context,
+    kind: Kind,
+    start: &Path,
+    title: &str,
+    window: Option<WindowRef>,
+) -> Pending {
+    let fc = match kind {
+        Kind::Open => FileChooser::open().multiple(true).directory(start),
+        _ => FileChooser::save().path(start),
+    };
+    let fc = fc
+        .title(title)
+        .filters(filters(&kind))
+        .remember("wmarkdown");
+    Pending {
+        kind,
+        inner: fc.spawn(ctx, window),
+    }
 }
