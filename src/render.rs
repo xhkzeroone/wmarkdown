@@ -810,26 +810,34 @@ impl<'a> Renderer<'a> {
         let now = ui.input(|i| i.time);
         let copied = copied_at.is_some_and(|t| now - t < 1.5);
         if hover || copied {
-            let br = Rect::from_min_size(pos2(r.max.x - 34.0, r.min.y + 6.0), vec2(28.0, 26.0));
+            // IconButton 32 × 30, 6 in from the block's corner
+            let br = Rect::from_min_size(
+                pos2(r.max.x - 6.0 - w11ui::tokens::ICON_BUTTON_W, r.min.y + 6.0),
+                vec2(w11ui::tokens::ICON_BUTTON_W, w11ui::tokens::CONTROL_H),
+            );
             let resp = ui.interact(br, id.with("copy"), Sense::click());
             let fill = if resp.hovered() {
-                ui.visuals().widgets.hovered.weak_bg_fill
+                w11ui::tokens::colors(ui.visuals()).subtle_hover
             } else {
                 ui.visuals().panel_fill
             };
             ui.painter().rect(
                 br,
-                5.0,
+                w11ui::tokens::RADIUS_MD,
                 fill,
                 Stroke::new(1.0, self.th.border),
                 egui::StrokeKind::Inside,
             );
-            let ic = Rect::from_center_size(br.center(), vec2(14.0, 14.0));
-            icons::paint(
+            let ic = Rect::from_center_size(
+                br.center(),
+                vec2(w11ui::tokens::ICON_MD, w11ui::tokens::ICON_MD),
+            );
+            icons::paint_color(
                 ui.painter(),
                 ic,
                 if copied { Icon::Check } else { Icon::Copy },
                 self.th.text,
+                ui.visuals().dark_mode,
             );
             let resp = resp.on_hover_text(tr!("preview.copy_code"));
             if resp.clicked() {
@@ -842,7 +850,11 @@ impl<'a> Renderer<'a> {
             }
             if !lang.is_empty() {
                 let g = ui.fonts_mut(|f| {
-                    f.layout_no_wrap(lang.to_string(), FontId::proportional(11.0), self.th.weak)
+                    f.layout_no_wrap(
+                        lang.to_string(),
+                        FontId::proportional(w11ui::tokens::TEXT_CAPTION),
+                        self.th.weak,
+                    )
                 });
                 ui.painter().galley(
                     pos2(
@@ -887,7 +899,7 @@ impl<'a> Renderer<'a> {
                             ui.painter().circle_stroke(
                                 cr.center(),
                                 cr.width() / 2.0,
-                                Stroke::new(1.4, *c),
+                                Stroke::new(w11ui::tokens::icon_stroke(cr.width()), *c),
                             );
                             icons::paint(
                                 ui.painter(),
@@ -899,7 +911,7 @@ impl<'a> Renderer<'a> {
                             ui.painter().circle_stroke(
                                 cr.center(),
                                 cr.width() / 2.0,
-                                Stroke::new(1.4, *c),
+                                Stroke::new(w11ui::tokens::icon_stroke(cr.width()), *c),
                             );
                             ui.painter().text(
                                 cr.center(),
@@ -956,23 +968,11 @@ impl<'a> Renderer<'a> {
                 let cy = mr.center().y;
                 let p = ui.painter();
                 if let Some((checked, range)) = &item.task {
-                    let b = Rect::from_center_size(
-                        pos2(mr.max.x - size * 0.75, cy),
-                        vec2(size * 0.95, size * 0.95),
-                    );
+                    // a task's box is the design's Checkbox (16, radius 4, accent when done)
+                    let b =
+                        Rect::from_center_size(pos2(mr.max.x - size * 0.75, cy), vec2(16.0, 16.0));
                     let hot = mresp.hovered();
-                    if *checked {
-                        let a = w11ui::style::accent(ui.visuals());
-                        p.rect_filled(b, 3.0, a);
-                        icons::paint(p, b.shrink(2.0), Icon::Check, Color32::WHITE);
-                    } else {
-                        p.rect_stroke(
-                            b,
-                            3.0,
-                            Stroke::new(1.3, if hot { self.th.text } else { self.th.weak }),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
+                    w11ui::check::paint_box(ui, &mresp, b.min, Some(*checked));
                     if hot {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     }

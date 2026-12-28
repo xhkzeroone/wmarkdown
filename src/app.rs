@@ -1540,39 +1540,28 @@ impl App {
         let mode = self.docs[self.active].mode;
         let welcome = self.docs[self.active].welcome;
         let outline = self.settings.outline;
+        // Toolbar: 36 high, 12 at both ends (no sidebar beside it). The right side is drawn
+        // first, right to left; the menu bar gets what is left, so it can never run under it.
         egui::Panel::top("toolbar")
+            .exact_size(w11ui::tokens::TOOLBAR_H)
             .frame(
                 egui::Frame::new()
                     .fill(ui.visuals().panel_fill)
-                    .inner_margin(egui::Margin {
-                        left: 6,
-                        right: 8,
-                        top: 3,
-                        bottom: 3,
-                    }),
+                    .inner_margin(w11ui::tokens::margin_bar_single()),
             )
             .show_separator_line(true)
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if !global {
-                        egui::MenuBar::new().ui(ui, |ui| {
-                            for (label, entries) in menus {
-                                ui.menu_button(label.replace('_', ""), |ui| {
-                                    ctxmenu::begin(ui);
-                                    entries_ui(ui, entries, out);
-                                });
-                            }
-                        });
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        if welcome {
-                            return;
-                        }
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    if !welcome {
+                        ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_2;
                         let r = icons::button(ui, Icon::ViewTree, &tr!("act.outline"), outline);
                         if r.clicked() {
                             out.push(Action::ToggleOutline);
                         }
-                        ui.add_space(6.0);
+                        // 1 × 16 between the groups, 6 each side
+                        ui.add_space(4.0);
+                        w11ui::tokens::vsep(ui);
+                        ui.add_space(4.0);
                         // segmented control: View | Edit | Split (drawn right to left)
                         for (m, label, keys) in [
                             (Mode::Split, tr!("mode.split"), "Ctrl+3"),
@@ -1585,6 +1574,19 @@ impl App {
                             {
                                 out.push(Action::SetMode(m));
                             }
+                        }
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_8;
+                        if !global {
+                            egui::MenuBar::new().ui(ui, |ui| {
+                                for (label, entries) in menus {
+                                    ui.menu_button(label.replace('_', ""), |ui| {
+                                        ctxmenu::begin(ui);
+                                        entries_ui(ui, entries, out);
+                                    });
+                                }
+                            });
                         }
                     });
                 });
@@ -1629,18 +1631,22 @@ impl App {
         });
         let left = left.or_else(|| d.path.as_ref().map(|p| tilde(p)));
         let missing = d.missing;
+        // StatusBar: 30 high, 12 in, small text, groups 12 apart with a 1 × 16 line
         egui::Panel::bottom("status")
+            .exact_size(w11ui::tokens::STATUSBAR_H)
+            .resizable(false)
             .frame(
                 egui::Frame::new()
                     .fill(w11ui::style::title_fill(ui.visuals()))
-                    .inner_margin(egui::Margin::symmetric(12, 3)),
+                    .inner_margin(w11ui::tokens::margin_status()),
             )
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
-                    let small = |s: String| RichText::new(s).size(12.0);
+                ui.horizontal_centered(|ui| {
+                    ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_12;
+                    let small = |s: String| RichText::new(s).size(w11ui::tokens::TEXT_SMALL);
                     if missing {
-                        ui.label(small(tr!("status.missing")).color(ui.visuals().warn_fg_color));
+                        let warn = w11ui::tokens::colors(ui.visuals()).warning;
+                        ui.label(small(tr!("status.missing")).color(warn));
                     }
                     if let Some(l) = left {
                         ui.add(egui::Label::new(small(l)).truncate());
@@ -1652,10 +1658,10 @@ impl App {
                         if r.clicked() {
                             self.pending.push(Action::ZoomReset);
                         }
-                        ui.separator();
+                        w11ui::tokens::vsep(ui);
                         ui.label(small(tr!("status.words", n = words)));
                         if let Some((l, c)) = line_col {
-                            ui.separator();
+                            w11ui::tokens::vsep(ui);
                             ui.label(small(tr!("status.ln_col", l = l, c = c)));
                         }
                     });
@@ -1683,22 +1689,28 @@ impl App {
             .frame(
                 egui::Frame::new()
                     .fill(ui.visuals().panel_fill)
-                    .inner_margin(egui::Margin {
-                        left: 8,
-                        right: 6,
-                        top: 10,
-                        bottom: 6,
-                    }),
+                    .inner_margin(w11ui::tokens::margin_sidebar()),
             )
             .show(ui, |ui| {
-                ui.label(RichText::new(tr!("outline.title")).strong().size(13.0));
-                ui.add_space(6.0);
-                if parsed.headings.is_empty() {
+                // the sidebar's section title starts where the rows' text does: 12 in
+                ui.horizontal(|ui| {
+                    ui.add_space(w11ui::tokens::SPACE_12);
                     ui.label(
-                        RichText::new(tr!("outline.empty"))
-                            .color(ui.visuals().weak_text_color())
-                            .size(12.5),
+                        RichText::new(tr!("outline.title"))
+                            .strong()
+                            .size(w11ui::tokens::TEXT_BODY),
                     );
+                });
+                ui.add_space(w11ui::tokens::SPACE_4);
+                if parsed.headings.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.add_space(w11ui::tokens::SPACE_12);
+                        ui.label(
+                            RichText::new(tr!("outline.empty"))
+                                .color(w11ui::tokens::colors(ui.visuals()).text_secondary)
+                                .size(w11ui::tokens::TEXT_SMALL),
+                        );
+                    });
                     return;
                 }
                 let min = parsed.headings.iter().map(|h| h.level).min().unwrap_or(1);
@@ -1707,31 +1719,24 @@ impl App {
                     .auto_shrink(false)
                     .show(ui, |ui| {
                         for (i, h) in parsed.headings.iter().enumerate() {
-                            let indent = (h.level - min) as f32 * 14.0;
+                            // navigation rows (ListRow 28, radius 6): the reader's heading is
+                            // subtle_selected with the 3 × 16 pill; each level 16 further in
+                            let indent = (h.level - min) as f32 * w11ui::tokens::INDENT_TREE;
                             let sel = current == Some(i);
                             let w = ui.available_width();
-                            let (rect, resp) =
-                                ui.allocate_exact_size(vec2(w, 26.0), Sense::click());
-                            let v = ui.visuals();
-                            if sel {
-                                ui.painter()
-                                    .rect_filled(rect, 5.0, v.widgets.hovered.weak_bg_fill);
-                                let bar = Rect::from_center_size(
-                                    egui::pos2(rect.min.x + 2.0, rect.center().y),
-                                    vec2(3.0, 14.0),
-                                );
-                                ui.painter().rect_filled(bar, 1.5, w11ui::style::accent(v));
-                            } else if resp.hovered() {
-                                ui.painter().rect_filled(
-                                    rect,
-                                    5.0,
-                                    v.widgets.hovered.weak_bg_fill.gamma_multiply(0.6),
-                                );
+                            let (rect, resp) = ui
+                                .allocate_exact_size(vec2(w, w11ui::tokens::ROW_H), Sense::click());
+                            if let Some(f) = icons::subtle_fill(ui, &resp, sel) {
+                                ui.painter().rect_filled(rect, w11ui::tokens::RADIUS_MD, f);
                             }
+                            if sel {
+                                w11ui::tokens::paint_selection_pill(ui, rect);
+                            }
+                            let v = ui.visuals();
                             let font = if h.level <= min {
-                                FontId::new(13.0, w11ui::style::bold())
+                                FontId::new(w11ui::tokens::TEXT_BODY, w11ui::style::bold())
                             } else {
-                                FontId::proportional(13.0)
+                                FontId::proportional(w11ui::tokens::TEXT_BODY)
                             };
                             let color = if sel {
                                 v.strong_text_color()
@@ -1739,8 +1744,11 @@ impl App {
                                 v.text_color()
                             };
                             let tr = Rect::from_min_max(
-                                egui::pos2(rect.min.x + 10.0 + indent, rect.min.y),
-                                egui::pos2(rect.max.x - 4.0, rect.max.y),
+                                egui::pos2(
+                                    rect.min.x + w11ui::tokens::SPACE_12 + indent,
+                                    rect.min.y,
+                                ),
+                                egui::pos2(rect.max.x - w11ui::tokens::SPACE_8, rect.max.y),
                             );
                             let g = ui.painter().layout_no_wrap(h.text.clone(), font, color);
                             let gy = rect.center().y - g.size().y / 2.0;
@@ -1798,21 +1806,25 @@ impl App {
             return;
         }
         let mut choice = None;
-        egui::Frame::new()
-            .fill(ui.visuals().warn_fg_color.gamma_multiply(0.18))
-            .inner_margin(egui::Margin::symmetric(12, 6))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(tr!("conflict.text", name = d.title()));
-                    if ui.button(tr!("conflict.reload")).clicked() {
-                        choice = Some(true);
-                    }
-                    if ui.button(tr!("conflict.keep")).clicked() {
-                        choice = Some(false);
-                    }
-                });
+        let warn = w11ui::tokens::colors(ui.visuals()).warning;
+        w11ui::tokens::infobar_frame(ui.visuals(), warn, false).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr!("conflict.text", name = d.title()));
+                if ui
+                    .add(w11ui::button::standard(tr!("conflict.reload")))
+                    .clicked()
+                {
+                    choice = Some(true);
+                }
+                if ui
+                    .add(w11ui::button::standard(tr!("conflict.keep")))
+                    .clicked()
+                {
+                    choice = Some(false);
+                }
             });
+        });
         match choice {
             Some(true) => {
                 if let Err(e) = d.reload() {
@@ -1838,25 +1850,34 @@ impl App {
                     ui.add_space(48.0);
                     ui.add(
                         egui::Image::new(egui::include_image!("../assets/wmarkdown.svg"))
-                            .fit_to_exact_size(vec2(72.0, 72.0)),
+                            .fit_to_exact_size(vec2(
+                                w11ui::tokens::ICON_HERO,
+                                w11ui::tokens::ICON_HERO,
+                            )),
                     );
-                    ui.add_space(10.0);
-                    ui.label(RichText::new(tr!("app.name")).size(26.0).strong());
+                    ui.add_space(w11ui::tokens::SPACE_12);
+                    ui.label(
+                        RichText::new(tr!("app.name"))
+                            .size(w11ui::tokens::TEXT_DISPLAY)
+                            .strong(),
+                    );
                     ui.label(
                         RichText::new(tr!("welcome.tagline")).color(ui.visuals().weak_text_color()),
                     );
-                    ui.add_space(22.0);
+                    ui.add_space(w11ui::tokens::SPACE_24);
                     ui.horizontal(|ui| {
+                        // the main action first (Accent), 8 apart, both 170 wide
+                        ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_8;
                         let w = 2.0 * 170.0 + ui.spacing().item_spacing.x;
                         ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
                         if ui
-                            .add_sized([170.0, 34.0], egui::Button::new(tr!("welcome.open")))
+                            .add(w11ui::button::accent(tr!("welcome.open")).min_width(170.0))
                             .clicked()
                         {
                             self.pending.push(Action::Open);
                         }
                         if ui
-                            .add_sized([170.0, 34.0], egui::Button::new(tr!("welcome.new")))
+                            .add(w11ui::button::standard(tr!("welcome.new")).min_width(170.0))
                             .clicked()
                         {
                             let d = &mut self.docs[self.active];
@@ -1865,7 +1886,7 @@ impl App {
                             self.focus_editor = true;
                         }
                     });
-                    ui.add_space(30.0);
+                    ui.add_space(w11ui::tokens::SPACE_32);
                     let w = ui.available_width().min(560.0);
                     ui.allocate_ui(vec2(w, 0.0), |ui| {
                         ui.set_width(w);
@@ -1885,14 +1906,17 @@ impl App {
                             let dir = p.parent().map(tilde).unwrap_or_default();
                             let (rect, resp) =
                                 ui.allocate_exact_size(vec2(w, 42.0), Sense::click());
-                            let v = ui.visuals();
-                            if resp.hovered() {
-                                ui.painter()
-                                    .rect_filled(rect, 6.0, v.widgets.hovered.weak_bg_fill);
+                            if let Some(f) = icons::subtle_fill(ui, &resp, false) {
+                                ui.painter().rect_filled(rect, w11ui::tokens::RADIUS_MD, f);
                             }
-                            let ir = Rect::from_center_size(
-                                egui::pos2(rect.min.x + 22.0, rect.center().y),
-                                vec2(22.0, 22.0),
+                            let v = ui.visuals();
+                            // icon 24, 12 in; the two lines 12 after it
+                            let ir = Rect::from_min_size(
+                                egui::pos2(
+                                    rect.min.x + w11ui::tokens::SPACE_12,
+                                    rect.center().y - 12.0,
+                                ),
+                                vec2(w11ui::tokens::ICON_LG, w11ui::tokens::ICON_LG),
                             );
                             icons::file(ui, ir, icons::FileKind::Document, "md");
                             let exists = p.exists();
@@ -1905,15 +1929,15 @@ impl App {
                                 egui::pos2(ir.max.x + 12.0, rect.min.y + 6.0),
                                 egui::Align2::LEFT_TOP,
                                 name,
-                                FontId::proportional(13.5),
+                                FontId::proportional(w11ui::tokens::TEXT_BODY),
                                 c,
                             );
                             ui.painter().text(
                                 egui::pos2(ir.max.x + 12.0, rect.max.y - 6.0),
                                 egui::Align2::LEFT_BOTTOM,
                                 dir,
-                                FontId::proportional(11.5),
-                                v.weak_text_color(),
+                                FontId::proportional(w11ui::tokens::TEXT_SMALL),
+                                w11ui::tokens::colors(v).text_secondary,
                             );
                             if resp.clicked() {
                                 open = Some(p.clone());
@@ -1946,10 +1970,11 @@ impl App {
         }
         let d = &mut self.docs[self.active];
         let r = egui::Frame::new()
+            // pane inset 12 (the scrollbar keeps the right edge)
             .inner_margin(egui::Margin {
-                left: 16,
-                right: 6,
-                top: 10,
+                left: w11ui::tokens::INSET_PANE,
+                right: 2,
+                top: w11ui::tokens::INSET_PANE,
                 bottom: 0,
             })
             .fill(ui.visuals().panel_fill)
@@ -2164,14 +2189,15 @@ impl App {
             .fixed_pos(pos)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
-                    .inner_margin(8)
+                    .inner_margin(w11ui::tokens::INSET_FLYOUT)
                     .show(ui, |ui| {
                         ui.set_width(w);
                         ui.horizontal(|ui| {
+                            // field, count 64, then three icon buttons 32 apart by 2
                             let q = ui.add(
                                 TextEdit::singleline(&mut fb.query)
                                     .hint_text(tr!("find.hint"))
-                                    .desired_width(w - 190.0)
+                                    .desired_width(w - 8.0 - 64.0 - 8.0 - 3.0 * 32.0 - 2.0 * 2.0)
                                     .id(Id::unique("find_query")),
                             );
                             if fb.focus {
@@ -2197,20 +2223,25 @@ impl App {
                                 Some((Some(c), n)) => format!("{}/{}", c + 1, n),
                                 Some((None, n)) => tr!("find.count", n = n),
                             };
+                            let c = w11ui::tokens::colors(ui.visuals());
                             ui.add_sized(
-                                [70.0, 20.0],
-                                egui::Label::new(RichText::new(label).size(12.0).color(
-                                    if count.is_some_and(|c| c.1 == 0) {
-                                        Color32::from_rgb(0xE0, 0x60, 0x50)
-                                    } else {
-                                        ui.visuals().weak_text_color()
-                                    },
-                                )),
+                                [64.0, w11ui::tokens::CONTROL_H],
+                                egui::Label::new(
+                                    RichText::new(label).size(w11ui::tokens::TEXT_SMALL).color(
+                                        if count.is_some_and(|c| c.1 == 0) {
+                                            c.danger
+                                        } else {
+                                            c.text_secondary
+                                        },
+                                    ),
+                                ),
                             );
-                            if ui.button("↑").on_hover_text(tr!("act.find_prev")).clicked() {
+                            ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_2;
+                            if icons::button(ui, Icon::Up, &tr!("act.find_prev"), false).clicked() {
                                 act.push(Action::FindPrev);
                             }
-                            if ui.button("↓").on_hover_text(tr!("act.find_next")).clicked() {
+                            if icons::button(ui, Icon::Down, &tr!("act.find_next"), false).clicked()
+                            {
                                 act.push(Action::FindNext);
                             }
                             if icons::button(ui, Icon::Close, &tr!("find.close"), false).clicked() {
@@ -2432,10 +2463,17 @@ impl App {
                         ui.add_space(10.0);
                         ui.add(
                             egui::Image::new(egui::include_image!("../assets/wmarkdown.svg"))
-                                .fit_to_exact_size(vec2(72.0, 72.0)),
+                                .fit_to_exact_size(vec2(
+                                    w11ui::tokens::ICON_HERO,
+                                    w11ui::tokens::ICON_HERO,
+                                )),
                         );
                         ui.add_space(6.0);
-                        ui.label(RichText::new(tr!("app.name")).size(20.0).strong());
+                        ui.label(
+                            RichText::new(tr!("app.name"))
+                                .size(w11ui::tokens::TEXT_TITLE)
+                                .strong(),
+                        );
                         ui.label(tr!("about.version", v = env!("CARGO_PKG_VERSION")));
                         ui.add_space(6.0);
                         ui.label(tr!("about.desc"));
@@ -2465,10 +2503,21 @@ impl App {
                 &tr!("app.name"),
                 [440.0, 160.0],
                 |ui| {
-                    ui.add_space(6.0);
-                    ui.label(&e);
+                    // Dialog: status icon 32 on the left, the text, OK at the bottom right
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_12;
+                        let (r, _) = ui.allocate_exact_size(
+                            vec2(w11ui::tokens::ICON_XL, w11ui::tokens::ICON_XL),
+                            Sense::hover(),
+                        );
+                        let danger = w11ui::tokens::colors(ui.visuals()).danger;
+                        icons::paint(ui.painter(), r, Icon::Info, danger);
+                        ui.add(egui::Label::new(e.as_str()).wrap());
+                    });
                     ui.with_layout(egui::Layout::bottom_up(Align::Max), |ui| {
-                        if ui.button(tr!("dlg.ok")).clicked()
+                        if ui
+                            .add(w11ui::button::accent(tr!("dlg.ok")).dialog())
+                            .clicked()
                             || ui.input(|i| i.key_pressed(Key::Enter))
                         {
                             ok = true;
@@ -2513,27 +2562,37 @@ impl App {
                     list.join("\n")
                 )
             };
+            // 16 + title + 4 + text + 16 + buttons 30 + 16, one more line per listed name
             let h =
-                150.0 + 18.0 * names.len().min(7) as f32 * if names.len() > 1 { 1.0 } else { 0.0 };
+                160.0 + 18.0 * names.len().min(7) as f32 * if names.len() > 1 { 1.0 } else { 0.0 };
             let mut answer: Option<u8> = None; // 0 save, 1 don't save, 2 cancel
             let open =
                 w11ui::chrome::dialog_window(ctx, "unsaved", &tr!("app.name"), [460.0, h], |ui| {
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(tr!("unsaved.title")).size(15.0).strong());
-                    ui.add_space(4.0);
+                    // Dialog: the question in subtitle 15 bold, 4 to the text; the buttons at
+                    // the bottom right, 8 apart: Save (Accent) first, Cancel last
+                    ui.label(
+                        RichText::new(tr!("unsaved.title"))
+                            .size(w11ui::tokens::TEXT_SUBTITLE)
+                            .strong(),
+                    );
+                    ui.add_space(w11ui::tokens::SPACE_4);
                     ui.label(&text);
                     ui.with_layout(egui::Layout::bottom_up(Align::Max), |ui| {
-                        ui.horizontal(|ui| {
-                            if ui.button(tr!("unsaved.cancel")).clicked() {
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_8;
+                            if ui
+                                .add(w11ui::button::standard(tr!("unsaved.cancel")).dialog())
+                                .clicked()
+                            {
                                 answer = Some(2);
                             }
-                            if ui.button(tr!("unsaved.dont_save")).clicked() {
+                            if ui
+                                .add(w11ui::button::standard(tr!("unsaved.dont_save")).dialog())
+                                .clicked()
+                            {
                                 answer = Some(1);
                             }
-                            let b = egui::Button::new(
-                                RichText::new(tr!("unsaved.save")).color(Color32::WHITE),
-                            )
-                            .fill(w11ui::style::accent(ui.visuals()));
+                            let b = w11ui::button::accent(tr!("unsaved.save")).dialog();
                             if ui.add(b).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                                 answer = Some(0);
                             }
@@ -2577,88 +2636,79 @@ fn ctx_scrolling(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.smooth_scroll_delta.y != 0.0) || ctx.dragged_id().is_some()
 }
 
-/// Line icon of a view mode: an eye (View), a pencil (Edit), two panes (Split).
-fn paint_mode(p: &egui::Painter, r: Rect, m: Mode, c: Color32) {
-    let s = egui::Stroke::new(1.4, c);
+/// Icon of a view mode, two tones (**Icon**, two tones): an eye (View, the iris is the accent),
+/// a pencil (Edit, the tip), two panes (Split, the lines of text). `tone` None: one colour.
+fn paint_mode(p: &egui::Painter, r: Rect, m: Mode, c: Color32, tone: Option<bool>) {
+    let w = w11ui::tokens::icon_stroke(r.width());
+    let s = egui::Stroke::new(w, c);
+    let blue = tone.map_or(c, w11ui::icons::tone_blue);
+    let sb = egui::Stroke::new(w, blue);
+    let tint = |x: Color32| x.gamma_multiply(if tone == Some(true) { 0.22 } else { 0.16 });
     let at = |x: f32, y: f32| egui::pos2(r.min.x + x * r.width(), r.min.y + y * r.height());
     match m {
-        Mode::View => {
-            // eye: an almond outline and a pupil
-            let lid = |up: bool| -> Vec<egui::Pos2> {
-                (0..=16)
-                    .map(|i| {
-                        let t = i as f32 / 16.0;
-                        let h = 0.30 * (std::f32::consts::PI * t).sin();
-                        at(0.04 + 0.92 * t, if up { 0.5 - h } else { 0.5 + h })
-                    })
-                    .collect()
-            };
-            p.add(egui::Shape::line(lid(true), s));
-            p.add(egui::Shape::line(lid(false), s));
-            p.circle_stroke(at(0.5, 0.5), r.width() * 0.16, s);
-            p.circle_filled(at(0.5, 0.5), r.width() * 0.06, c);
-        }
+        Mode::View => match tone {
+            Some(dark) => icons::paint_color(p, r, Icon::Eye, c, dark),
+            None => icons::paint(p, r, Icon::Eye, c),
+        },
         Mode::Edit => {
             // pencil, tip at the bottom left
             let body = vec![
-                at(0.18, 0.66),
+                at(0.26, 0.58),
                 at(0.66, 0.18),
                 at(0.82, 0.34),
-                at(0.34, 0.82),
-                at(0.18, 0.66),
+                at(0.42, 0.74),
             ];
             p.add(egui::Shape::line(body, s));
-            p.add(egui::Shape::line(
-                vec![at(0.18, 0.66), at(0.1, 0.9), at(0.34, 0.82)],
-                s,
-            ));
+            let tip = vec![at(0.26, 0.58), at(0.1, 0.9), at(0.42, 0.74)];
+            if tone.is_some() {
+                p.add(egui::Shape::convex_polygon(
+                    tip.clone(),
+                    tint(blue),
+                    egui::Stroke::NONE,
+                ));
+            }
+            p.add(egui::Shape::closed_line(tip, sb));
             p.line_segment([at(0.56, 0.28), at(0.72, 0.44)], s);
         }
         Mode::Split => {
             p.rect_stroke(
                 Rect::from_min_max(at(0.06, 0.16), at(0.94, 0.84)),
-                2.0,
+                r.width() * 0.08,
                 s,
                 egui::StrokeKind::Middle,
             );
             p.line_segment([at(0.5, 0.16), at(0.5, 0.84)], s);
+            // lines of text in a document icon: × 0.8 of the stroke
+            let text = egui::Stroke::new(w * 0.8, blue);
             for y in [0.36, 0.5, 0.64] {
-                p.line_segment([at(0.17, y), at(0.39, y)], s);
+                p.line_segment([at(0.17, y), at(0.39, y)], text);
+                p.line_segment([at(0.61, y), at(0.83, y)], text);
             }
         }
     }
 }
 
-/// One button of the View / Edit / Split control: an icon, its name in the tooltip.
+/// One cell of the View / Edit / Split control (SegmentedControl): 34 × 30, 2 apart, icon
+/// only (the name in the tooltip). The chosen one: `accent_tint` and a 3 px accent line at
+/// the bottom, 8 in at each side; the others Subtle.
 fn segment(ui: &mut Ui, m: Mode, on: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, 28.0), Sense::click());
-    let v = ui.visuals();
-    let accent = w11ui::style::accent(v);
-    if on {
-        ui.painter().rect_filled(
-            rect,
-            5.0,
-            accent.gamma_multiply(if v.dark_mode { 0.30 } else { 0.16 }),
-        );
-        ui.painter().hline(
-            (rect.min.x + 9.0)..=(rect.max.x - 9.0),
-            rect.max.y - 2.0,
-            egui::Stroke::new(2.0, accent),
-        );
-    } else if resp.hovered() {
-        ui.painter()
-            .rect_filled(rect, 5.0, v.widgets.hovered.weak_bg_fill);
+    use w11ui::tokens as tk;
+    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, tk::CONTROL_H), Sense::click());
+    let c = tk::colors(ui.visuals());
+    // selected segment: subtle_selected like every toggled button (fexplorer's view buttons)
+    if let Some(f) = icons::subtle_fill(ui, &resp, on) {
+        ui.painter().rect_filled(rect, tk::RADIUS_MD, f);
     }
-    let c = if on {
-        v.strong_text_color()
-    } else {
-        v.text_color()
-    };
+    if resp.has_focus() {
+        tk::paint_focus(ui, rect, tk::RADIUS_MD);
+    }
+    let fg = if on { c.text_strong } else { c.text_primary };
     paint_mode(
         ui.painter(),
-        Rect::from_center_size(rect.center(), vec2(16.0, 16.0)),
+        Rect::from_center_size(rect.center(), vec2(tk::ICON_MD, tk::ICON_MD)),
         m,
-        c,
+        fg,
+        Some(ui.visuals().dark_mode),
     );
     resp
 }
