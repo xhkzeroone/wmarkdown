@@ -1632,41 +1632,31 @@ impl App {
         let left = left.or_else(|| d.path.as_ref().map(|p| tilde(p)));
         let missing = d.missing;
         // StatusBar: 30 high, 12 in, small text, groups 12 apart with a 1 × 16 line
-        egui::Panel::bottom("status")
-            .exact_size(w11ui::tokens::STATUSBAR_H)
-            .resizable(false)
-            .frame(
-                egui::Frame::new()
-                    .fill(w11ui::style::title_fill(ui.visuals()))
-                    .inner_margin(w11ui::tokens::margin_status()),
-            )
-            .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_12;
-                    let small = |s: String| RichText::new(s).size(w11ui::tokens::TEXT_SMALL);
-                    if missing {
-                        let warn = w11ui::tokens::colors(ui.visuals()).warning;
-                        ui.label(small(tr!("status.missing")).color(warn));
-                    }
-                    if let Some(l) = left {
-                        ui.add(egui::Label::new(small(l)).truncate());
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                        let r = ui
-                            .add(egui::Label::new(small(format!("{zoom}%"))).sense(Sense::click()))
-                            .on_hover_text(tr!("act.zoom_reset"));
-                        if r.clicked() {
-                            self.pending.push(Action::ZoomReset);
-                        }
-                        w11ui::tokens::vsep(ui);
-                        ui.label(small(tr!("status.words", n = words)));
-                        if let Some((l, c)) = line_col {
-                            w11ui::tokens::vsep(ui);
-                            ui.label(small(tr!("status.ln_col", l = l, c = c)));
-                        }
-                    });
-                });
+        w11ui::chrome::status_bar(ui, "status", |ui| {
+            ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_12;
+            let small = |s: String| RichText::new(s).size(w11ui::tokens::TEXT_SMALL);
+            if missing {
+                let warn = w11ui::tokens::colors(ui.visuals()).warning;
+                ui.label(small(tr!("status.missing")).color(warn));
+            }
+            if let Some(l) = left {
+                ui.add(egui::Label::new(small(l)).truncate());
+            }
+            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                let r = ui
+                    .add(egui::Label::new(small(format!("{zoom}%"))).sense(Sense::click()))
+                    .on_hover_text(tr!("act.zoom_reset"));
+                if r.clicked() {
+                    self.pending.push(Action::ZoomReset);
+                }
+                w11ui::tokens::vsep(ui);
+                ui.label(small(tr!("status.words", n = words)));
+                if let Some((l, c)) = line_col {
+                    w11ui::tokens::vsep(ui);
+                    ui.label(small(tr!("status.ln_col", l = l, c = c)));
+                }
             });
+        });
     }
 
     fn outline(&mut self, ui: &mut Ui) {
@@ -2275,160 +2265,139 @@ impl App {
             .fixed_pos(pos)
             .constrain(true)
             .show(ctx, |ui| {
-                egui::Frame::menu(ui.style()).show(ui, |ui| {
-                    ctxmenu::begin(ui);
-                    ui.set_min_width(230.0);
-                    match kind {
-                        CtxKind::Preview { link, image } => {
-                            if let Some(l) = link.as_ref().filter(|l| !l.starts_with('\u{1}')) {
-                                if ctxmenu::item(
-                                    ui,
-                                    Some(Icon::Open),
-                                    &tr!("ctx.open_link"),
-                                    "",
-                                    true,
-                                )
-                                .clicked()
-                                {
-                                    self.pending_link = Some(l.clone());
-                                    chosen = true;
-                                }
-                                if ctxmenu::item(
-                                    ui,
-                                    Some(Icon::Link),
-                                    &tr!("ctx.copy_link"),
-                                    "",
-                                    true,
-                                )
-                                .clicked()
-                                {
-                                    ctx.copy_text(l.clone());
-                                    chosen = true;
-                                }
-                                ctxmenu::separator(ui);
-                            }
-                            if let Some(p) = image {
-                                if ctxmenu::item(
-                                    ui,
-                                    Some(Icon::Pictures),
-                                    &tr!("ctx.open_image"),
-                                    "",
-                                    true,
-                                )
-                                .clicked()
-                                {
-                                    spawn_detached("xdg-open", p.as_os_str());
-                                    chosen = true;
-                                }
-                                if ctxmenu::item(
-                                    ui,
-                                    Some(Icon::Copy),
-                                    &tr!("ctx.copy_image_path"),
-                                    "",
-                                    true,
-                                )
-                                .clicked()
-                                {
-                                    ctx.copy_text(p.display().to_string());
-                                    chosen = true;
-                                }
-                                ctxmenu::separator(ui);
-                            }
-                            if ctxmenu::item(ui, Some(Icon::Copy), &tr!("act.copy"), "Ctrl+C", true)
+                // the shared menu frame: justified rows, as every popup menu in w11ui apps
+                ctxmenu::panel(ui, |ui| match kind {
+                    CtxKind::Preview { link, image } => {
+                        if let Some(l) = link.as_ref().filter(|l| !l.starts_with('\u{1}')) {
+                            if ctxmenu::item(ui, Some(Icon::Open), &tr!("ctx.open_link"), "", true)
                                 .clicked()
                             {
-                                act.push(Action::Copy);
+                                self.pending_link = Some(l.clone());
                                 chosen = true;
                             }
-                            if ctxmenu::item(
-                                ui,
-                                Some(Icon::Search),
-                                &tr!("act.find"),
-                                "Ctrl+F",
-                                true,
-                            )
-                            .clicked()
+                            if ctxmenu::item(ui, Some(Icon::Link), &tr!("ctx.copy_link"), "", true)
+                                .clicked()
                             {
-                                act.push(Action::Find);
+                                ctx.copy_text(l.clone());
                                 chosen = true;
                             }
                             ctxmenu::separator(ui);
+                        }
+                        if let Some(p) = image {
                             if ctxmenu::item(
                                 ui,
-                                Some(Icon::Rename),
-                                &tr!("ctx.edit_source"),
-                                "Ctrl+E",
+                                Some(Icon::Pictures),
+                                &tr!("ctx.open_image"),
+                                "",
                                 true,
                             )
                             .clicked()
                             {
-                                act.push(Action::SetMode(Mode::Split));
+                                spawn_detached("xdg-open", p.as_os_str());
                                 chosen = true;
                             }
                             if ctxmenu::item(
                                 ui,
-                                Some(Icon::Refresh),
-                                &tr!("act.reload"),
-                                "F5",
+                                Some(Icon::Copy),
+                                &tr!("ctx.copy_image_path"),
+                                "",
                                 true,
                             )
                             .clicked()
                             {
-                                act.push(Action::Reload);
+                                ctx.copy_text(p.display().to_string());
                                 chosen = true;
                             }
-                            if ctxmenu::item(
-                                ui,
-                                None,
-                                &tr!("act.export_html"),
-                                "Ctrl+Shift+E",
-                                true,
-                            )
+                            ctxmenu::separator(ui);
+                        }
+                        if ctxmenu::item(ui, Some(Icon::Copy), &tr!("act.copy"), "Ctrl+C", true)
                             .clicked()
-                            {
-                                act.push(Action::ExportHtml);
-                                chosen = true;
-                            }
-                            if ctxmenu::item(ui, None, &tr!("act.export_pdf"), "Ctrl+Shift+P", true)
-                                .clicked()
-                            {
-                                act.push(Action::ExportPdf);
+                        {
+                            act.push(Action::Copy);
+                            chosen = true;
+                        }
+                        if ctxmenu::item(ui, Some(Icon::Search), &tr!("act.find"), "Ctrl+F", true)
+                            .clicked()
+                        {
+                            act.push(Action::Find);
+                            chosen = true;
+                        }
+                        ctxmenu::separator(ui);
+                        if ctxmenu::item(
+                            ui,
+                            Some(Icon::Rename),
+                            &tr!("ctx.edit_source"),
+                            "Ctrl+E",
+                            true,
+                        )
+                        .clicked()
+                        {
+                            act.push(Action::SetMode(Mode::Split));
+                            chosen = true;
+                        }
+                        if ctxmenu::item(ui, Some(Icon::Refresh), &tr!("act.reload"), "F5", true)
+                            .clicked()
+                        {
+                            act.push(Action::Reload);
+                            chosen = true;
+                        }
+                        if ctxmenu::item(
+                            ui,
+                            Some(Icon::Export),
+                            &tr!("act.export_html"),
+                            "Ctrl+Shift+E",
+                            true,
+                        )
+                        .clicked()
+                        {
+                            act.push(Action::ExportHtml);
+                            chosen = true;
+                        }
+                        if ctxmenu::item(
+                            ui,
+                            Some(Icon::Export),
+                            &tr!("act.export_pdf"),
+                            "Ctrl+Shift+P",
+                            true,
+                        )
+                        .clicked()
+                        {
+                            act.push(Action::ExportPdf);
+                            chosen = true;
+                        }
+                    }
+                    CtxKind::Editor => {
+                        for (icon, label, keys, a) in [
+                            (None, tr!("act.undo"), "Ctrl+Z", Action::Undo),
+                            (None, tr!("act.redo"), "Ctrl+Y", Action::Redo),
+                        ] {
+                            if ctxmenu::item(ui, icon, &label, keys, true).clicked() {
+                                act.push(a);
                                 chosen = true;
                             }
                         }
-                        CtxKind::Editor => {
-                            for (icon, label, keys, a) in [
-                                (None, tr!("act.undo"), "Ctrl+Z", Action::Undo),
-                                (None, tr!("act.redo"), "Ctrl+Y", Action::Redo),
-                            ] {
-                                if ctxmenu::item(ui, icon, &label, keys, true).clicked() {
-                                    act.push(a);
-                                    chosen = true;
-                                }
+                        ctxmenu::separator(ui);
+                        for (icon, label, keys, a) in [
+                            (Some(Icon::Cut), tr!("act.cut"), "Ctrl+X", Action::Cut),
+                            (Some(Icon::Copy), tr!("act.copy"), "Ctrl+C", Action::Copy),
+                            (Some(Icon::Paste), tr!("act.paste"), "Ctrl+V", Action::Paste),
+                            (None, tr!("act.select_all"), "Ctrl+A", Action::SelectAll),
+                        ] {
+                            if ctxmenu::item(ui, icon, &label, keys, true).clicked() {
+                                act.push(a);
+                                chosen = true;
                             }
-                            ctxmenu::separator(ui);
-                            for (icon, label, keys, a) in [
-                                (Some(Icon::Cut), tr!("act.cut"), "Ctrl+X", Action::Cut),
-                                (Some(Icon::Copy), tr!("act.copy"), "Ctrl+C", Action::Copy),
-                                (Some(Icon::Paste), tr!("act.paste"), "Ctrl+V", Action::Paste),
-                                (None, tr!("act.select_all"), "Ctrl+A", Action::SelectAll),
-                            ] {
-                                if ctxmenu::item(ui, icon, &label, keys, true).clicked() {
-                                    act.push(a);
-                                    chosen = true;
-                                }
-                            }
-                            ctxmenu::separator(ui);
-                            for (label, keys, a) in [
-                                (tr!("act.bold"), "Ctrl+B", Action::Bold),
-                                (tr!("act.italic"), "Ctrl+I", Action::Italic),
-                                (tr!("act.inline_code"), "Ctrl+Shift+C", Action::InlineCode),
-                                (tr!("act.link"), "Ctrl+K", Action::Link),
-                            ] {
-                                if ctxmenu::item(ui, None, &label, keys, true).clicked() {
-                                    act.push(a);
-                                    chosen = true;
-                                }
+                        }
+                        ctxmenu::separator(ui);
+                        for (label, keys, a) in [
+                            (tr!("act.bold"), "Ctrl+B", Action::Bold),
+                            (tr!("act.italic"), "Ctrl+I", Action::Italic),
+                            (tr!("act.inline_code"), "Ctrl+Shift+C", Action::InlineCode),
+                            (tr!("act.link"), "Ctrl+K", Action::Link),
+                        ] {
+                            if ctxmenu::item(ui, None, &label, keys, true).clicked() {
+                                act.push(a);
+                                chosen = true;
                             }
                         }
                     }
@@ -2725,6 +2694,7 @@ fn entry_icon(a: Action) -> Option<Icon> {
         Action::CloseTab => Icon::Close,
         Action::About => Icon::Info,
         Action::CopyPath => Icon::Link,
+        Action::ExportHtml | Action::ExportPdf => Icon::Export,
         _ => return None,
     })
 }
