@@ -788,7 +788,8 @@ impl<'a> Renderer<'a> {
                 svg,
                 size: nat,
             } => {
-                egui::Frame::new()
+                let id = self.next_id();
+                let frame = egui::Frame::new()
                     .fill(self.th.code_bg)
                     .corner_radius(6)
                     .inner_margin(egui::Margin::same(12))
@@ -804,6 +805,8 @@ impl<'a> Renderer<'a> {
                             );
                         });
                     });
+                // copy the source, like a code block
+                self.copy_overlay(ui, frame.response.rect, id, "mermaid", text);
             }
             crate::diagram::Diagram::Pending => {
                 egui::Frame::new()
@@ -858,8 +861,12 @@ impl<'a> Renderer<'a> {
                         self.show_galley(ui, &resp, galley, rect.min, &[], &hits);
                     });
             });
-        // copy button (and the language) when the pointer is over the block
-        let r = frame.response.rect;
+        self.copy_overlay(ui, frame.response.rect, id, lang, text);
+    }
+
+    /// The copy button (and the language) at the top right of a block (`r`), while the pointer
+    /// is over it: code blocks and diagrams.
+    fn copy_overlay(&mut self, ui: &mut Ui, r: Rect, id: Id, lang: &str, text: &str) {
         let hover = ui.rect_contains_pointer(r);
         let copied_id = id.with("copied");
         let copied_at: Option<f64> = ui.data(|d| d.get_temp(copied_id));
