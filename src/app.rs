@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use egui::{
     Align, Color32, Event, FontId, Galley, Id, Key, KeyboardShortcut, Modifiers, Pos2, Rect,
-    RichText, Sense, TextEdit, Ui, vec2,
+    RichText, Sense, Ui, vec2,
 };
 use w11ui::dnd::{Dnd, DndEvent};
 use w11ui::icons::{self, Icon};
@@ -2197,78 +2197,38 @@ impl App {
         } else {
             Some((Some(self.find.current), self.find.matches))
         };
-        let w = 400.0;
-        let pos = egui::pos2(
-            self.content_rect.max.x - w - 28.0,
-            self.content_rect.min.y + 8.0,
-        );
+        // w11ui's FindBox: the floating box at the top right of the content, count at the end
+        // of the field
+        let (label, none) = match count {
+            None => (String::new(), false),
+            Some((_, 0)) => (tr!("find.none"), true),
+            Some((Some(c), n)) => (format!("{}/{}", c + 1, n), false),
+            Some((None, n)) => (tr!("find.count", n = n), false),
+        };
         let fb = &mut self.find;
-        egui::Area::new(Id::unique("find_box"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(pos)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style())
-                    .inner_margin(w11ui::tokens::INSET_FLYOUT)
-                    .show(ui, |ui| {
-                        ui.set_width(w);
-                        ui.horizontal(|ui| {
-                            // field, count 64, then three icon buttons 32 apart by 2
-                            let q = ui.add(
-                                TextEdit::singleline(&mut fb.query)
-                                    .hint_text(tr!("find.hint"))
-                                    .desired_width(w - 8.0 - 64.0 - 8.0 - 3.0 * 32.0 - 2.0 * 2.0)
-                                    .id(Id::unique("find_query")),
-                            );
-                            if fb.focus {
-                                q.request_focus();
-                                fb.focus = false;
-                            }
-                            if q.changed() {
-                                fb.not_found = false;
-                                fb.current = 0;
-                                fb.reveal = true;
-                            }
-                            if q.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                                act.push(if ui.input(|i| i.modifiers.shift) {
-                                    Action::FindPrev
-                                } else {
-                                    Action::FindNext
-                                });
-                                fb.focus = true;
-                            }
-                            let label = match count {
-                                None => String::new(),
-                                Some((_, 0)) => tr!("find.none"),
-                                Some((Some(c), n)) => format!("{}/{}", c + 1, n),
-                                Some((None, n)) => tr!("find.count", n = n),
-                            };
-                            let c = w11ui::tokens::colors(ui.visuals());
-                            ui.add_sized(
-                                [64.0, w11ui::tokens::CONTROL_H],
-                                egui::Label::new(
-                                    RichText::new(label).size(w11ui::tokens::TEXT_SMALL).color(
-                                        if count.is_some_and(|c| c.1 == 0) {
-                                            c.danger
-                                        } else {
-                                            c.text_secondary
-                                        },
-                                    ),
-                                ),
-                            );
-                            ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_2;
-                            if icons::button(ui, Icon::Up, &tr!("act.find_prev"), false).clicked() {
-                                act.push(Action::FindPrev);
-                            }
-                            if icons::button(ui, Icon::Down, &tr!("act.find_next"), false).clicked()
-                            {
-                                act.push(Action::FindNext);
-                            }
-                            if icons::button(ui, Icon::Close, &tr!("find.close"), false).clicked() {
-                                close = true;
-                            }
-                        });
-                    });
-            });
+        let before = fb.query.clone();
+        let mut b =
+            w11ui::findbox::FindBox::new(Id::unique("find_box"), &mut fb.query, &mut fb.focus)
+                .hint(tr!("find.hint"));
+        // "not found" is the line under the box; the count stays in the field
+        b = if none {
+            b.message(label, true)
+        } else {
+            b.count(label, false)
+        };
+        let r = b.show(ctx, self.content_rect);
+        if fb.query != before {
+            fb.not_found = false;
+            fb.current = 0;
+            fb.reveal = true;
+        }
+        if r.next {
+            act.push(Action::FindNext);
+        }
+        if r.prev {
+            act.push(Action::FindPrev);
+        }
+        close |= r.close;
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             close = true;
         }
