@@ -410,13 +410,9 @@ impl App {
             + 1
     }
 
-    /// "+" and Ctrl+T: the start page (open, new, recent files) in a new tab, last; the one
-    /// shown already is kept. Opening a file or "New" there takes that tab.
+    /// "+" and Ctrl+T: the start page (open, new, recent files) in a new tab, last, every
+    /// time. Opening a file or "New" there takes that tab.
     fn start_tab(&mut self) {
-        let cur = &self.docs[self.active];
-        if cur.welcome && cur.is_pristine() {
-            return;
-        }
         let mut d = Doc::empty(self.next_untitled());
         d.welcome = true;
         d.mode = Mode::View;
