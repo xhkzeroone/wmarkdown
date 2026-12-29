@@ -7,6 +7,8 @@ use crate::doc::Mode;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     NewTab,
+    /// The start page (open, new, recent files) in a new tab: "+" and Ctrl+T
+    StartTab,
     NewWindow,
     Open,
     OpenRecent(usize),

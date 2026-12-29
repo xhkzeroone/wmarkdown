@@ -400,16 +400,34 @@ impl App {
         }
     }
 
-    fn new_tab(&mut self) {
-        let n = self
-            .docs
+    fn next_untitled(&self) -> usize {
+        self.docs
             .iter()
             .filter(|d| d.path.is_none())
             .map(|d| d.untitled)
             .max()
             .unwrap_or(0)
-            + 1;
-        let d = Doc::empty(n);
+            + 1
+    }
+
+    /// "+" and Ctrl+T: the start page (open, new, recent files) in a new tab, last; the one
+    /// shown already is kept. Opening a file or "New" there takes that tab.
+    fn start_tab(&mut self) {
+        let cur = &self.docs[self.active];
+        if cur.welcome && cur.is_pristine() {
+            return;
+        }
+        let mut d = Doc::empty(self.next_untitled());
+        d.welcome = true;
+        d.mode = Mode::View;
+        self.docs.push(d);
+        let n = self.docs.len() - 1;
+        self.activate(n);
+    }
+
+    /// Ctrl+N: an empty document at once.
+    fn new_tab(&mut self) {
+        let d = Doc::empty(self.next_untitled());
         // an untouched start page is replaced
         if self.docs[self.active].is_pristine() && self.docs[self.active].welcome {
             self.docs[self.active] = d;
@@ -1049,6 +1067,7 @@ impl App {
         let ed = self.docs[self.active].mode.shows_editor();
         match a {
             NewTab => self.new_tab(),
+            StartTab => self.start_tab(),
             NewWindow => {
                 let _ = spawn_self(&[crate::NEW_WINDOW_ARG.as_ref()]);
             }
@@ -1189,7 +1208,7 @@ impl App {
             (cs, Key::Tab, PrevTab),
             (Modifiers::SHIFT, Key::F3, FindPrev),
             (c, Key::N, NewTab),
-            (c, Key::T, NewTab),
+            (c, Key::T, StartTab),
             (c, Key::O, Open),
             (c, Key::S, Save),
             (c, Key::W, CloseTab),
@@ -1522,7 +1541,7 @@ impl App {
                     }
                 }
                 TabEvent::Close(i) => self.close_tab(&ctx, i, false),
-                TabEvent::New => self.new_tab(),
+                TabEvent::New => self.start_tab(),
                 TabEvent::Move(from, to) => {
                     if from < self.docs.len() && to < self.docs.len() {
                         let d = self.docs.remove(from);
@@ -1560,9 +1579,15 @@ impl App {
             .show_separator_line(true)
             .show(ui, |ui| {
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    if !welcome {
+                    // on the start page the commands stay where they are, dimmed (like Photos)
+                    ui.add_enabled_ui(!welcome, |ui| {
                         ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_2;
-                        let r = icons::button(ui, Icon::ViewTree, &tr!("act.outline"), outline);
+                        let r = icons::button(
+                            ui,
+                            Icon::ViewTree,
+                            &tr!("act.outline"),
+                            outline && !welcome,
+                        );
                         if r.clicked() {
                             out.push(Action::ToggleOutline);
                         }
@@ -1576,14 +1601,14 @@ impl App {
                             (Mode::Edit, tr!("mode.edit"), "Ctrl+2"),
                             (Mode::View, tr!("mode.view"), "Ctrl+1"),
                         ] {
-                            if segment(ui, m, mode == m)
+                            if segment(ui, m, !welcome && mode == m)
                                 .on_hover_text(format!("{label} ({keys})"))
                                 .clicked()
                             {
                                 out.push(Action::SetMode(m));
                             }
                         }
-                    }
+                    });
                     ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = w11ui::tokens::SPACE_8;
                         if !global {

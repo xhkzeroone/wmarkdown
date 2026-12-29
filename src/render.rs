@@ -650,6 +650,10 @@ impl<'a> Renderer<'a> {
                 }
                 ui.add_space(gap);
             }
+            Kind::Code { lang, text } if lang.eq_ignore_ascii_case("mermaid") => {
+                self.mermaid(ui, text, size);
+                ui.add_space(gap);
+            }
             Kind::Code { lang, text } => {
                 self.code(ui, lang, text, size);
                 ui.add_space(gap);
@@ -772,6 +776,58 @@ impl<'a> Renderer<'a> {
         };
         if resp.clicked() {
             self.out.link_clicked = Some(link.unwrap_or(url).to_string());
+        }
+    }
+
+    /// A ```mermaid block: the diagram, scaled with the zoom and shrunk to the width; while it is
+    /// drawn a short placeholder, and on an error the source with the error under it.
+    fn mermaid(&mut self, ui: &mut Ui, text: &str, size: f32) {
+        match crate::diagram::get(text, self.th.dark, ui.ctx()) {
+            crate::diagram::Diagram::Ready {
+                uri,
+                svg,
+                size: nat,
+            } => {
+                egui::Frame::new()
+                    .fill(self.th.code_bg)
+                    .corner_radius(6)
+                    .inner_margin(egui::Margin::same(12))
+                    .show(ui, |ui| {
+                        let w = ui.available_width();
+                        ui.set_width(w);
+                        let k = (self.th.scale).min(w / nat.x.max(1.0));
+                        let sz = nat * k;
+                        ui.vertical_centered(|ui| {
+                            ui.add(
+                                egui::Image::from_bytes(uri, egui::load::Bytes::Shared(svg))
+                                    .fit_to_exact_size(sz),
+                            );
+                        });
+                    });
+            }
+            crate::diagram::Diagram::Pending => {
+                egui::Frame::new()
+                    .fill(self.th.code_bg)
+                    .corner_radius(6)
+                    .inner_margin(egui::Margin::symmetric(14, 12))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(
+                            egui::RichText::new(tr!("preview.diagram_drawing"))
+                                .size(size * 0.9)
+                                .color(self.th.weak),
+                        );
+                    });
+            }
+            crate::diagram::Diagram::Failed(e) => {
+                self.code(ui, "", text, size);
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(tr!("preview.diagram_error", e = e))
+                        .size(size * 0.85)
+                        .color(w11ui::tokens::colors(ui.visuals()).danger),
+                );
+            }
         }
     }
 

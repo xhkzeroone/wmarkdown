@@ -22,6 +22,8 @@ a { color: #005fb8; text-decoration: none; } a:hover { text-decoration: underlin
 code { font: .88em ui-monospace, "JetBrains Mono", "Noto Sans Mono", monospace;
   background: #f3f4f6; border-radius: 4px; padding: .15em .35em; }
 pre { background: #f3f4f6; border-radius: 6px; padding: 14px 16px; overflow: auto; line-height: 1.45; }
+figure.mermaid { margin: 0 0 16px; text-align: center; overflow-x: auto; }
+figure.mermaid svg { max-width: 100%; height: auto; }
 pre code { background: none; padding: 0; font-size: .88em; }
 blockquote { margin: 0 0 1em; padding: 0 1em; color: #59636e; border-left: 4px solid #d5d9de; }
 table { border-collapse: collapse; margin: 0 0 1em; display: block; overflow: auto; }
@@ -85,7 +87,17 @@ pub fn html(title: &str, text: &str, base: Option<&Path>) -> String {
             (Some((_, buf)), Event::Text(t)) => buf.push_str(&t),
             (Some(_), Event::End(TagEnd::CodeBlock)) => {
                 let (lang, buf) = code.take().unwrap();
-                events.push(Event::Html(CowStr::from(code_html(sets, &lang, &buf))));
+                // a ```mermaid block: the diagram itself (light theme, like the page); on an error
+                // its source
+                let diagram = lang
+                    .eq_ignore_ascii_case("mermaid")
+                    .then(|| crate::diagram::svg(&buf, false).ok())
+                    .flatten();
+                let html = match diagram {
+                    Some(svg) => format!("<figure class=\"mermaid\">{svg}</figure>\n"),
+                    None => code_html(sets, &lang, &buf),
+                };
+                events.push(Event::Html(CowStr::from(html)));
             }
             (Some(_), _) => {}
             (None, ev) => events.push(ev),

@@ -83,7 +83,6 @@ impl Settings {
     pub fn refresh_recent(&mut self) {
         self.recent = Settings::load().recent;
     }
-
 }
 
 pub const ZOOM_STEPS: [u32; 15] = [

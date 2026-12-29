@@ -6,6 +6,7 @@ macro_rules! tr {
 }
 
 mod app;
+mod diagram;
 mod dialogs;
 mod doc;
 mod editor;

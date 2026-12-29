@@ -73,6 +73,8 @@ preview:
   image_missing: "Image not found: %{name}"
   image_web: "Image on the web: %{name}"
   copy_code: Copy
+  diagram_drawing: Drawing the diagram…
+  diagram_error: "Couldn't draw the diagram: %{e}"
   toggle_task: Tick / untick (changes the file)
 ctx:
   open_link: Open link

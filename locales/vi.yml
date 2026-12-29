@@ -73,6 +73,8 @@ preview:
   image_missing: "Không tìm thấy ảnh: %{name}"
   image_web: "Ảnh trên mạng: %{name}"
   copy_code: Sao chép
+  diagram_drawing: Đang vẽ sơ đồ…
+  diagram_error: "Không vẽ được sơ đồ: %{e}"
   toggle_task: Đánh dấu / bỏ đánh dấu (sửa vào tệp)
 ctx:
   open_link: Mở liên kết
