@@ -965,8 +965,11 @@ impl App {
         d.edited();
     }
 
+    /// Zoom of this tab; kept as the zoom of the tabs opened next.
     fn set_zoom(&mut self, z: u32) {
-        self.settings.zoom = z.clamp(30, 400);
+        let z = z.clamp(30, 400);
+        self.docs[self.active].zoom = z;
+        self.settings.zoom = z;
         self.settings.save();
     }
 
@@ -1132,16 +1135,21 @@ impl App {
                 };
                 self.set_mode(m);
             }
+            // this tab only; the choice is kept for the tabs opened next
             ToggleOutline => {
-                self.settings.outline = !self.settings.outline;
+                let d = &mut self.docs[self.active];
+                d.outline = !d.outline;
+                self.settings.outline = d.outline;
                 self.settings.save();
             }
             ToggleStatusBar => {
-                self.settings.status_bar = !self.settings.status_bar;
+                let d = &mut self.docs[self.active];
+                d.status_bar = !d.status_bar;
+                self.settings.status_bar = d.status_bar;
                 self.settings.save();
             }
-            ZoomIn => self.set_zoom(settings::zoom_step(self.settings.zoom, true)),
-            ZoomOut => self.set_zoom(settings::zoom_step(self.settings.zoom, false)),
+            ZoomIn => self.set_zoom(settings::zoom_step(self.docs[self.active].zoom, true)),
+            ZoomOut => self.set_zoom(settings::zoom_step(self.docs[self.active].zoom, false)),
             ZoomReset => self.set_zoom(100),
             SetLanguage(i) => {
                 if let Some((code, _)) = w11ui::i18n::LANGUAGES.get(i) {
@@ -1244,8 +1252,8 @@ impl App {
         let d = &self.docs[self.active];
         MenuState {
             mode: d.mode,
-            outline: self.settings.outline,
-            status_bar: self.settings.status_bar,
+            outline: d.outline,
+            status_bar: d.status_bar,
             has_path: d.path.is_some(),
             recent: self.settings.recent.iter().map(|p| tilde(p)).collect(),
             lang: w11ui::i18n::current(),
@@ -1363,10 +1371,10 @@ impl eframe::App for App {
         self.title_bar(ui);
         let menus = menu::build(&self.menu_state());
         self.tool_bar(ui, &menus, &mut out);
-        if self.settings.status_bar {
+        if self.docs[self.active].status_bar {
             self.status_bar(ui);
         }
-        let show_outline = self.settings.outline && !self.docs[self.active].welcome;
+        let show_outline = self.docs[self.active].outline && !self.docs[self.active].welcome;
         if show_outline {
             self.outline(ui);
         }
@@ -1539,7 +1547,7 @@ impl App {
         let global = self.menu.as_ref().is_some_and(|m| m.is_shown());
         let mode = self.docs[self.active].mode;
         let welcome = self.docs[self.active].welcome;
-        let outline = self.settings.outline;
+        let outline = self.docs[self.active].outline;
         // Toolbar: 36 high, 12 at both ends (no sidebar beside it). The right side is drawn
         // first, right to left; the menu bar gets what is left, so it can never run under it.
         egui::Panel::top("toolbar")
@@ -1594,7 +1602,7 @@ impl App {
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {
-        let zoom = self.settings.zoom;
+        let zoom = self.docs[self.active].zoom;
         let d = &mut self.docs[self.active];
         if self.stats.0 != d.id || self.stats.1 != d.generation {
             let words = d
@@ -1942,7 +1950,7 @@ impl App {
     }
 
     fn editor(&mut self, ui: &mut Ui, split: bool) {
-        let scale = self.settings.scale();
+        let scale = self.docs[self.active].zoom as f32 / 100.0;
         let font = FontId::monospace(self.settings.editor_size * scale);
         let colors = editor::Colors::new(ui.visuals());
         let req = editor::Req {
@@ -2019,7 +2027,7 @@ impl App {
     }
 
     fn preview(&mut self, ui: &mut Ui, follow: Driver) {
-        let scale = self.settings.scale();
+        let scale = self.docs[self.active].zoom as f32 / 100.0;
         let th = render::Theme::new(ui.visuals(), self.settings.text_size * scale, scale);
         let hovered = ui.rect_contains_pointer(self.preview_rect);
         if follow == Driver::Preview && hovered && ctx_scrolling(ui.ctx()) {

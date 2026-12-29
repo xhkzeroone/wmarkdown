@@ -84,9 +84,6 @@ impl Settings {
         self.recent = Settings::load().recent;
     }
 
-    pub fn scale(&self) -> f32 {
-        self.zoom as f32 / 100.0
-    }
 }
 
 pub const ZOOM_STEPS: [u32; 15] = [

@@ -44,6 +44,11 @@ pub struct Doc {
     /// "Untitled N".
     pub untitled: usize,
     pub mode: Mode,
+    /// The outline panel, the status bar and the zoom (percent), for this tab only (a new tab
+    /// starts as they were last set).
+    pub outline: bool,
+    pub status_bar: bool,
+    pub zoom: u32,
     pub disk_mtime: Option<(u64, u32)>,
     /// Changed by another program while it had unsaved changes here.
     pub conflict: bool,
@@ -163,6 +168,7 @@ fn decode(bytes: &[u8]) -> Decoded {
 
 impl Doc {
     pub fn empty(untitled: usize) -> Self {
+        let s = crate::settings::Settings::load();
         Doc {
             id: new_id(),
             path: None,
@@ -174,6 +180,9 @@ impl Doc {
             generation: 1,
             untitled,
             mode: Mode::Split,
+            outline: s.outline,
+            status_bar: s.status_bar,
+            zoom: s.zoom,
             disk_mtime: None,
             conflict: false,
             missing: false,
