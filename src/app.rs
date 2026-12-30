@@ -1711,6 +1711,7 @@ impl App {
                     .inner_margin(w11ui::tokens::margin_sidebar()),
             )
             .show(ui, |ui| {
+                let ui = &mut w11ui::chrome::contained(ui); // chỉ người dùng đổi cỡ panel
                 // the sidebar's section title starts where the rows' text does: 12 in
                 ui.horizontal(|ui| {
                     ui.add_space(w11ui::tokens::SPACE_12);
@@ -1813,7 +1814,7 @@ impl App {
                     .default_size(w / 2.0)
                     .size_range((w * 0.2).max(200.0)..=(w * 0.8).max(220.0))
                     .frame(egui::Frame::new())
-                    .show(ui, |ui| self.editor(ui, true));
+                    .show(ui, |ui| w11ui::chrome::contain(ui, |ui| self.editor(ui, true)));
                 self.preview(ui, Driver::Preview);
             }
         }
