@@ -161,6 +161,11 @@ fn tilde(p: &Path) -> String {
 
 fn spawn_detached(cmd: &str, arg: &std::ffi::OsStr) {
     use std::os::unix::process::CommandExt;
+    // the app that opens raises its window (activation token), also when it only adds a tab
+    if cmd == "xdg-open" {
+        let _ = w11ui::xdg::open_detached(arg);
+        return;
+    }
     let _ = std::process::Command::new(cmd)
         .arg(arg)
         .stdin(std::process::Stdio::null())
@@ -1342,7 +1347,9 @@ impl eframe::App for App {
         let mut raise = false;
         if let Some(inst) = &mut self.instance {
             inst.set_focused(ctx.input(|i| i.focused));
-            for args in inst.poll() {
+            // open one of these again: it comes to this window
+            inst.set_open(self.docs.iter().filter_map(|d| d.path.as_deref()));
+            for args in inst.poll_raise(&ctx, frame) {
                 raise = true;
                 for a in args {
                     self.open_path(Path::new(&a));
@@ -1350,7 +1357,6 @@ impl eframe::App for App {
             }
         }
         if raise {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                 egui::UserAttentionType::Informational,
             ));

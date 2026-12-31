@@ -24,7 +24,7 @@ cargo run --release -- README.md
 In an existing clone, `git submodule update --init` fetches `w11ui/`.
 
 Command line: `wmd [FILE…]`. When a window is already open, the files open in it as new tabs
-(in the window used last). `wmd --new-window` always opens a new window.
+(in the window used last). That window is brought to the front; when it cannot be (on Wayland, started without an activation token, e.g. from a terminal), a new window opens instead. `wmd --new-window` always opens a new window.
 
 `install.sh` adds wmarkdown to the *Open With* list of Markdown files (`text/markdown`) but does
 not make it the default app. To make it the default:
