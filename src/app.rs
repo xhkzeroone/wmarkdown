@@ -1248,8 +1248,13 @@ impl App {
             }
         });
         // Ctrl + mouse wheel
+        // over a diagram it zooms the diagram (render.rs)
+        let over_diagram = ctx.data_mut(|d| {
+            d.remove_temp::<bool>(Id::unique(render::DIAGRAM_HOVER))
+                .unwrap_or(false)
+        });
         let z = ctx.input(|i| {
-            if i.modifiers.command {
+            if i.modifiers.command && !over_diagram {
                 i.zoom_delta()
             } else {
                 1.0
@@ -1820,7 +1825,9 @@ impl App {
                     .default_size(w / 2.0)
                     .size_range((w * 0.2).max(200.0)..=(w * 0.8).max(220.0))
                     .frame(egui::Frame::new())
-                    .show(ui, |ui| w11ui::chrome::contain(ui, |ui| self.editor(ui, true)));
+                    .show(ui, |ui| {
+                        w11ui::chrome::contain(ui, |ui| self.editor(ui, true))
+                    });
                 self.preview(ui, Driver::Preview);
             }
         }

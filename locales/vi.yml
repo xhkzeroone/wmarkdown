@@ -75,6 +75,9 @@ preview:
   copy_code: Sao chép
   diagram_drawing: Đang vẽ sơ đồ…
   diagram_error: "Không vẽ được sơ đồ: %{e}"
+  diagram_zoom_in: Phóng to
+  diagram_zoom_out: Thu nhỏ
+  diagram_zoom_fit: Vừa chiều rộng
   toggle_task: Đánh dấu / bỏ đánh dấu (sửa vào tệp)
 ctx:
   open_link: Mở liên kết

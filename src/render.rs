@@ -10,7 +10,7 @@ use egui::text::{CCursor, LayoutJob, LayoutSection, TextFormat};
 use egui::text_selection::LabelSelectionState;
 use egui::{
     Align, Color32, CornerRadius, FontFamily, FontId, Galley, Id, Pos2, Rect, Response, Sense,
-    Stroke, Ui, Visuals, pos2, vec2,
+    Stroke, Ui, Vec2, Visuals, pos2, vec2,
 };
 use w11ui::icons::{self, Icon};
 
@@ -266,6 +266,10 @@ fn alert_info(a: Alert, dark: bool) -> (Color32, String, char) {
         Alert::Caution => (c((209, 36, 47), (248, 81, 73)), tr!("alert.caution"), '!'),
     }
 }
+
+/// Temp flag in the context's data: the pointer was over a diagram in the last frame, so
+/// Ctrl + wheel zooms that diagram, not the page.
+pub const DIAGRAM_HOVER: &str = "wmd.diagram_hover";
 
 impl<'a> Renderer<'a> {
     pub fn new(th: &'a Theme, base_dir: Option<&'a Path>, id: Id) -> Self {
@@ -780,7 +784,10 @@ impl<'a> Renderer<'a> {
     }
 
     /// A ```mermaid block: the diagram, scaled with the zoom and shrunk to the width; while it is
-    /// drawn a short placeholder, and on an error the source with the error under it.
+    /// drawn a short placeholder, and on an error the source with the error under it. Each diagram
+    /// has its own zoom over that fitted size (−, the percentage that resets it, + at the top right
+    /// while the pointer is over it, or Ctrl + wheel over it, around the pointer); bigger than
+    /// its box (the page's width, up to 480 high) it is moved by dragging it with the hand.
     fn mermaid(&mut self, ui: &mut Ui, text: &str, size: f32) {
         match crate::diagram::get(text, self.th.dark, ui.ctx()) {
             crate::diagram::Diagram::Ready {
@@ -789,6 +796,13 @@ impl<'a> Renderer<'a> {
                 size: nat,
             } => {
                 let id = self.next_id();
+                let zid = id.with("zoom");
+                // zoom step n: 1.1^n over the fitted size (steps, so each size is drawn once)
+                let n: i32 = ui.data(|d| d.get_temp(zid)).unwrap_or(0);
+                let z = 1.1f32.powi(n);
+                let mut view = Rect::NOTHING;
+                let mut offset = Vec2::ZERO;
+                let mut content = Vec2::ZERO;
                 let frame = egui::Frame::new()
                     .fill(self.th.code_bg)
                     .corner_radius(6)
@@ -797,16 +811,135 @@ impl<'a> Renderer<'a> {
                         let w = ui.available_width();
                         ui.set_width(w);
                         let k = (self.th.scale).min(w / nat.x.max(1.0));
-                        let sz = nat * k;
-                        ui.vertical_centered(|ui| {
-                            ui.add(
-                                egui::Image::from_bytes(uri, egui::load::Bytes::Shared(svg))
-                                    .fit_to_exact_size(sz),
-                            );
+                        let sz = (nat * k * z).round();
+                        let fit_h = (nat.y * k).round();
+                        // the wheel keeps scrolling the page; the hand (or the bars) moves it
+                        let mut area = egui::ScrollArea::both()
+                            .id_salt(id)
+                            .auto_shrink([false, true])
+                            .max_height(fit_h.max(480.0 * self.th.scale))
+                            .scroll_source(egui::scroll_area::ScrollSource::SCROLL_BAR);
+                        if let Some(o) = ui.data_mut(|d| d.remove_temp::<Vec2>(id.with("to"))) {
+                            area = area.scroll_offset(o);
+                        }
+                        let o = area.show(ui, |ui| {
+                            let pad = ((w - sz.x) / 2.0).max(0.0);
+                            ui.horizontal(|ui| {
+                                ui.add_space(pad);
+                                ui.add(
+                                    egui::Image::from_bytes(uri, egui::load::Bytes::Shared(svg))
+                                        .fit_to_exact_size(sz),
+                                );
+                            });
                         });
+                        view = o.inner_rect;
+                        offset = o.state.clamped_offset();
+                        content = o.content_size;
                     });
-                // copy the source, like a code block
-                self.copy_overlay(ui, frame.response.rect, id, "mermaid", text);
+                let r = frame.response.rect;
+                let hover = ui.rect_contains_pointer(r);
+                if hover {
+                    // the app leaves Ctrl + wheel to the diagram (it is read before the page)
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(Id::unique(DIAGRAM_HOVER), true));
+                }
+                // drag with the hand when there is more than the box shows
+                let pannable = content.x > view.width() + 0.5 || content.y > view.height() + 0.5;
+                let mut to = None;
+                if pannable {
+                    let pan = ui.interact(view, id.with("pan"), Sense::drag());
+                    if pan.dragged() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                        let d = pan.drag_delta();
+                        if d != Vec2::ZERO {
+                            to = Some(offset - d);
+                        }
+                    } else if pan.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
+                }
+                let mut step = 0;
+                if hover {
+                    let zd = ui.input(|i| {
+                        if i.modifiers.command {
+                            i.zoom_delta()
+                        } else {
+                            1.0
+                        }
+                    });
+                    if zd != 1.0 {
+                        let acc_id = id.with("acc");
+                        let acc: f32 = ui.data(|d| d.get_temp(acc_id)).unwrap_or(1.0) * zd;
+                        if acc > 1.08 {
+                            step = 1;
+                        } else if acc < 1.0 / 1.08 {
+                            step = -1;
+                        }
+                        ui.data_mut(|d| d.insert_temp(acc_id, if step == 0 { acc } else { 1.0 }));
+                    }
+                }
+                // copy the source, like a code block (no language label: the zoom sits there)
+                self.copy_overlay(ui, r, id, "", text);
+                let mut target = None;
+                if hover {
+                    let bw = w11ui::tokens::ICON_BUTTON_W;
+                    let h = w11ui::tokens::CONTROL_H;
+                    let right = r.max.x - 6.0 - bw - 4.0;
+                    let pct = format!("{}%", (z * 100.0).round() as i32);
+                    let pw = 52.0;
+                    let plus = Rect::from_min_size(pos2(right - bw, r.min.y + 6.0), vec2(bw, h));
+                    let mid =
+                        Rect::from_min_size(pos2(plus.min.x - pw, r.min.y + 6.0), vec2(pw, h));
+                    let minus =
+                        Rect::from_min_size(pos2(mid.min.x - bw, r.min.y + 6.0), vec2(bw, h));
+                    let all = minus.union(plus);
+                    ui.painter().rect(
+                        all,
+                        w11ui::tokens::RADIUS_MD,
+                        ui.visuals().panel_fill,
+                        Stroke::new(1.0, self.th.border),
+                        egui::StrokeKind::Inside,
+                    );
+                    if self
+                        .overlay_button(ui, minus, id.with("zout"), Err(Icon::Minimize), n > -15)
+                        .on_hover_text(tr!("preview.diagram_zoom_out"))
+                        .clicked()
+                    {
+                        step = -1;
+                        target = Some(view.center());
+                    }
+                    if self
+                        .overlay_button(ui, mid, id.with("zfit"), Ok(&pct), n != 0)
+                        .on_hover_text(tr!("preview.diagram_zoom_fit"))
+                        .clicked()
+                    {
+                        step = -n;
+                    }
+                    if self
+                        .overlay_button(ui, plus, id.with("zin"), Err(Icon::Plus), n < 25)
+                        .on_hover_text(tr!("preview.diagram_zoom_in"))
+                        .clicked()
+                    {
+                        step = 1;
+                        target = Some(view.center());
+                    }
+                }
+                let n2 = (n + step).clamp(-15, 25);
+                if n2 != n {
+                    ui.data_mut(|d| d.insert_temp(zid, n2));
+                    // keep the point under the pointer (or the middle, for the buttons) in place
+                    let p = target
+                        .or_else(|| ui.ctx().pointer_hover_pos())
+                        .unwrap_or(view.center())
+                        .clamp(view.min, view.max)
+                        - view.min;
+                    let ratio = 1.1f32.powi(n2 - n);
+                    to = Some((offset + p) * ratio - p);
+                }
+                if let Some(o) = to {
+                    ui.data_mut(|d| d.insert_temp(id.with("to"), o.max(Vec2::ZERO)));
+                    ui.ctx().request_repaint();
+                }
             }
             crate::diagram::Diagram::Pending => {
                 egui::Frame::new()
@@ -832,6 +965,51 @@ impl<'a> Renderer<'a> {
                 );
             }
         }
+    }
+
+    /// A flat button in a block's overlay: an icon (`Err`) or a short text (`Ok`); dimmed and
+    /// inert when not `enabled`.
+    fn overlay_button(
+        &self,
+        ui: &mut Ui,
+        r: Rect,
+        id: Id,
+        what: Result<&str, Icon>,
+        enabled: bool,
+    ) -> egui::Response {
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let resp = ui.interact(r, id, sense);
+        if enabled && resp.hovered() {
+            ui.painter().rect_filled(
+                r.shrink(2.0),
+                w11ui::tokens::RADIUS_MD,
+                w11ui::tokens::colors(ui.visuals()).subtle_hover,
+            );
+        }
+        let c = if enabled { self.th.text } else { self.th.weak };
+        match what {
+            Err(icon) => {
+                let ic = Rect::from_center_size(
+                    r.center(),
+                    vec2(w11ui::tokens::ICON_MD, w11ui::tokens::ICON_MD),
+                );
+                icons::paint_color(ui.painter(), ic, icon, c, ui.visuals().dark_mode);
+            }
+            Ok(t) => {
+                ui.painter().text(
+                    r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    t,
+                    FontId::proportional(w11ui::tokens::TEXT_CAPTION),
+                    c,
+                );
+            }
+        }
+        resp
     }
 
     fn code(&mut self, ui: &mut Ui, lang: &str, text: &str, size: f32) {
