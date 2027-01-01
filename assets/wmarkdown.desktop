@@ -13,6 +13,8 @@ StartupWMClass=wmarkdown
 Categories=Office;TextEditor;Utility;
 Keywords=markdown;md;readme;viewer;editor;preview;
 MimeType=text/markdown;text/x-markdown;
+X-W11-Tile=wmd --tile
+X-W11-Tile-Interval=1800
 Actions=new-window;
 
 [Desktop Action new-window]

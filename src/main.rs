@@ -17,6 +17,7 @@ mod menu;
 mod render;
 mod session;
 mod settings;
+mod tile;
 
 /// Name of the runtime folder, config folder, app id and window class.
 pub const APP_ID: &str = "wmarkdown";
@@ -44,8 +45,11 @@ fn main() -> eframe::Result {
         } else if a == TAKE_ARG {
             start = args.next().map_or(Start::Fresh, |d| Start::Take(d.into()));
         } else if a == "--help" || a == "-h" {
-            println!("Usage: wmd [--new-window] [FILE…]");
+            println!("Usage: wmd [--new-window] [FILE…] | --tile");
             return Ok(());
+        } else if a == "--tile" {
+            // the live tile of the wdock Start screen (X-W11-Tile): write it, exit
+            std::process::exit(tile::run());
         } else if a == "--version" {
             println!("wmd {}", env!("CARGO_PKG_VERSION"));
             return Ok(());

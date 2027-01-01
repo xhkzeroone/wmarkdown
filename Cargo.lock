@@ -1457,6 +1457,7 @@ checksum = "2660c5e9157bf76d2db1294e4a9feba604ef610819a3b591088d0d8392a3290f"
 dependencies = [
  "fontconfig-parser",
  "log",
+ "memmap2",
  "slotmap",
  "tinyvec",
 ]
@@ -5042,7 +5043,10 @@ version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bdb896f04730b97805bbc3191fc57e4bf03face0f14577dd42e783c4d8c98802"
 dependencies = [
+ "base64",
  "data-url",
+ "fontdb",
+ "harfrust 0.15.0",
  "imagesize",
  "kurbo",
  "log",
@@ -5050,9 +5054,14 @@ dependencies = [
  "roxmltree",
  "simplecss",
  "siphasher",
+ "skrifa 0.49.0",
  "strict-num",
  "svgtypes",
  "tiny-skia-path 0.12.0",
+ "unicode-bidi",
+ "unicode-script",
+ "unicode-vo",
+ "xmlwriter",
 ]
 
 [[package]]
@@ -5140,6 +5149,7 @@ dependencies = [
  "resvg",
  "rust-i18n",
  "serde",
+ "serde_json",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",

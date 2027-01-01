@@ -67,6 +67,13 @@ xdg-mime default wmarkdown.desktop text/markdown
   button is used.
 - KDE accent color, light and dark theme following the system. English and Vietnamese.
 
+## Live tile
+
+On the [wdock](https://github.com/xhkzeroone/wdock) Start screen: the last three documents
+opened or saved, each its first heading (or file name) and first lines of text without the
+Markdown marks (code, tables, HTML and front matter left out). `wmd --tile` writes it; the dock
+runs it every half hour (`X-W11-Tile`), a window writes it when a document is opened or saved.
+
 ## Shortcuts
 
 | Keys | Action |

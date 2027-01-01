@@ -72,6 +72,8 @@ impl Settings {
         self.recent.insert(0, p.to_path_buf());
         self.recent.truncate(MAX_RECENT);
         self.save();
+        // the Start screen tile shows the documents opened lately
+        crate::tile::publish_soon();
     }
 
     pub fn clear_recent(&mut self) {
