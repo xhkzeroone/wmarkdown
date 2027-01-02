@@ -5920,6 +5920,7 @@ dependencies = [
  "eframe",
  "egui",
  "libc",
+ "memchr",
  "merman",
  "pulldown-cmark",
  "rust-i18n",

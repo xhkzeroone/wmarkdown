@@ -96,8 +96,12 @@ pub struct Out {
     pub footref_y: HashMap<String, f32>,
     /// (source line, content y) of each top-level block.
     pub anchors: Vec<(usize, f32)>,
-    /// Height of each top-level block (for drawing only what is on screen next time).
+    /// Height of each top-level block (for drawing only what is on screen next time); NaN =
+    /// only estimated.
     pub heights: Vec<f32>,
+    /// Blocks above the view were measured this frame and are not as high as estimated: the
+    /// scroll offset must move by this much for the view to stay on the same content.
+    pub shift: f32,
     pub matches: usize,
     pub current_match_y: Option<f32>,
     /// A task list checkbox was clicked: byte range of its marker in the source.
@@ -113,8 +117,11 @@ pub struct Renderer<'a> {
     pub out: Out,
     /// Screen y of the content's origin.
     pub top: f32,
-    /// Heights of the top-level blocks from the last frame, if still valid.
+    /// Heights of the top-level blocks from the last frame, if still valid (NaN = not known).
     pub cached: Option<&'a [f32]>,
+    /// Far off screen, a block of unknown height gets an estimated one (large documents: not
+    /// every block is laid out on opening).
+    pub estimate: bool,
     fg: Color32,
     id: Id,
     n: u64,
@@ -281,6 +288,7 @@ impl<'a> Renderer<'a> {
             out: Out::default(),
             top: 0.0,
             cached: None,
+            estimate: false,
             fg: th.text,
             id,
             n: 0,
@@ -511,19 +519,32 @@ impl<'a> Renderer<'a> {
             let y = self.y(ui);
             self.out.anchors.push((b.line, y));
             let top = ui.cursor().min.y;
-            // far off screen, height known: just leave its room
-            if let Some(h) = self.cached.and_then(|c| c.get(i)).copied() {
-                if top + h < clip.min.y - margin || top > clip.max.y + margin {
-                    if let Kind::Heading { index, .. } = &b.kind {
-                        self.out.heading_y[*index] = y;
-                    }
-                    ui.add_space(h);
-                    self.out.heights.push(h);
-                    continue;
+            let far = |h: f32| top + h < clip.min.y - margin || top > clip.max.y + margin;
+            let known = self.cached.and_then(|c| c.get(i)).copied().filter(|h| h.is_finite());
+            // far off screen, height known (or, in a large document, estimated from its lines):
+            // just leave its room
+            let est = match known {
+                Some(h) => h,
+                None if self.estimate => {
+                    let lines = p.blocks.get(i + 1).map_or(4, |n| n.line.saturating_sub(b.line));
+                    lines.max(1) as f32 * self.th.size * 1.5
                 }
+                None => f32::NAN,
+            };
+            if est.is_finite() && far(est) {
+                if let Kind::Heading { index, .. } = &b.kind {
+                    self.out.heading_y[*index] = y;
+                }
+                ui.add_space(est);
+                self.out.heights.push(known.unwrap_or(f32::NAN));
+                continue;
             }
             self.block(ui, b, 0, i == 0);
-            self.out.heights.push(ui.cursor().min.y - top);
+            let h = ui.cursor().min.y - top;
+            self.out.heights.push(h);
+            if known.is_none() && est.is_finite() && top < clip.min.y {
+                self.out.shift += h - est;
+            }
         }
         if !p.footnotes.is_empty() {
             ui.add_space(self.th.size);

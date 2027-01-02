@@ -1,11 +1,10 @@
 //! The window: tabs in the title bar, view / edit / split, outline, find, dialogs.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use egui::{
-    Align, Color32, Event, FontId, Galley, Id, Key, KeyboardShortcut, Modifiers, Pos2, Rect,
+    Align, Color32, Event, FontId, Id, Key, KeyboardShortcut, Modifiers, Pos2, Rect,
     RichText, Sense, Ui, vec2,
 };
 use w11ui::dnd::{Dnd, DndEvent};
@@ -111,11 +110,14 @@ pub struct App {
     set_cursor: Option<(usize, usize)>,
     focus_editor: bool,
     scroll_to_cursor: bool,
+    /// Select all was asked for (a large text goes into the editor whole).
+    select_all: bool,
     editor_focused: bool,
     driver: Driver,
     last_ed_off: f32,
     last_pv_off: f32,
-    ed_galley: Option<Arc<Galley>>,
+    /// Where the editor's lines sit (from lines to scroll offsets and back).
+    ed_geo: Option<editor::Geo>,
     editor_rect: Rect,
     preview_rect: Rect,
     content_rect: Rect,
@@ -286,11 +288,12 @@ impl App {
             set_cursor: None,
             focus_editor: false,
             scroll_to_cursor: false,
+            select_all: false,
             editor_focused: false,
             driver: Driver::None,
             last_ed_off: -1.0,
             last_pv_off: -1.0,
-            ed_galley: None,
+            ed_geo: None,
             editor_rect: Rect::NOTHING,
             preview_rect: Rect::NOTHING,
             content_rect: Rect::NOTHING,
@@ -396,7 +399,7 @@ impl App {
             self.last_ed_off = -1.0;
             self.last_pv_off = -1.0;
             self.driver = Driver::None;
-            self.ed_galley = None;
+            self.ed_geo = None;
             let d = &self.docs[i];
             if d.mode.shows_editor() {
                 self.set_cursor = Some(d.cursor);
@@ -887,8 +890,8 @@ impl App {
         if mode.shows_editor() {
             let line = h.line;
             let c = d.line_starts().get(line).copied().unwrap_or(0);
-            if let Some(g) = &self.ed_galley {
-                let y = editor::line_y(g, d.line_starts(), line as f32);
+            if let Some(g) = &self.ed_geo {
+                let y = g.line_to_y(line as f32);
                 d.editor_goto = Some((y - 8.0).max(0.0));
             }
             self.set_cursor = Some((c, c));
@@ -1136,8 +1139,9 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
             }
             SelectAll => {
-                let n = self.docs[self.active].text.chars().count();
+                let n = doc::count_chars_bytes(self.docs[self.active].text.as_bytes());
                 self.set_cursor = Some((n, 0));
+                self.select_all = true;
                 self.focus_editor = true;
             }
             Find => self.open_find(),
@@ -1336,6 +1340,9 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        if let Some(w) = self.docs.get(self.active).and_then(|d| d.wait()) {
+            ui.ctx().request_repaint_after(w + Duration::from_millis(20));
+        }
         let ctx = ui.ctx().clone();
         if self.first_frame {
             self.first_frame = false;
@@ -1444,9 +1451,13 @@ impl eframe::App for App {
 
         // input method: what is around the cursor (after every TextEdit)
         if let Some(t) = &mut self.ti {
-            let s = self
-                .editor_focused
-                .then(|| self.docs[self.active].surrounding());
+            let s = self.editor_focused.then(|| {
+                let d = &self.docs[self.active];
+                match d.win.as_ref().filter(|w| w.synced == d.generation && !w.parked) {
+                    Some(w) => w.surrounding(d.cursor),
+                    None => d.surrounding(),
+                }
+            });
             t.update(&ctx, s, self.editor_focused);
         }
 
@@ -1642,7 +1653,8 @@ impl App {
     fn status_bar(&mut self, ui: &mut Ui) {
         let zoom = self.docs[self.active].zoom;
         let d = &mut self.docs[self.active];
-        if self.stats.0 != d.id || self.stats.1 != d.generation {
+        // (a large text: counted again once typing pauses)
+        if self.stats.0 != d.id || (self.stats.1 != d.generation && d.settled()) {
             let words = d
                 .text
                 .split_whitespace()
@@ -1653,6 +1665,10 @@ impl App {
         let words = self.stats.2;
         let line_col = d.mode.shows_editor().then(|| {
             let c = d.cursor.0;
+            // a large text: from the editor's window (the whole text is not walked per key)
+            if let Some(lc) = d.win.as_ref().filter(|w| w.synced == d.generation).and_then(|w| w.line_col(c)) {
+                return lc;
+            }
             let line = d.line_of_char(c);
             let start = d.line_starts()[line];
             (line + 1, c - start + 1)
@@ -1764,8 +1780,10 @@ impl App {
                 egui::ScrollArea::vertical()
                     .id_salt("outline_scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| {
-                        for (i, h) in parsed.headings.iter().enumerate() {
+                    // only the rows on screen (a large file has thousands of headings)
+                    .show_rows(ui, w11ui::tokens::ROW_H, parsed.headings.len(), |ui, range| {
+                        for i in range {
+                            let h = &parsed.headings[i];
                             // navigation rows (ListRow 28, radius 6): the reader's heading is
                             // subtle_selected with the 3 × 16 pill; each level 16 further in
                             let indent = (h.level - min) as f32 * w11ui::tokens::INDENT_TREE;
@@ -2010,6 +2028,7 @@ impl App {
                 && self.prompt.is_none()
                 && !(self.find.open && self.find.focus),
             scroll_to_cursor: std::mem::take(&mut self.scroll_to_cursor),
+            select_all: std::mem::take(&mut self.select_all),
         };
         // the user scrolls or types here: the preview follows
         let hovered = ui.rect_contains_pointer(self.editor_rect);
@@ -2049,7 +2068,8 @@ impl App {
                 });
             }
         }
-        if let Some(g) = &r.galley {
+        {
+            let g = &r.geo;
             // keyboard moves of the cursor scroll the editor: the preview follows too
             if r.focused
                 && ui.input(|i| {
@@ -2062,18 +2082,17 @@ impl App {
             }
             if split && self.driver == Driver::Editor && (r.offset - self.last_ed_off).abs() > 0.5 {
                 let max = (r.content_h - r.view_h).max(0.0);
-                let total = d.line_starts().len();
-                let end = (total, d.preview_size.0);
+                let end = (g.total, d.preview_size.0);
                 let y = if r.offset >= max - 1.0 && max > 0.0 {
                     f32::MAX
                 } else {
-                    let line = editor::line_at(g, d.line_starts(), r.offset);
+                    let line = g.y_to_line(r.offset);
                     line_to_y(&d.anchors, line, end)
                 };
                 let pmax = (d.preview_size.0 - d.preview_size.1).max(0.0);
                 d.preview_goto = Some(y.min(pmax));
             }
-            self.ed_galley = Some(g.clone());
+            self.ed_geo = Some(r.geo.clone());
         }
         self.last_ed_off = r.offset;
     }
@@ -2100,12 +2119,18 @@ impl App {
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (d.generation, avail_w.to_bits(), th.size.to_bits(), th.dark).hash(&mut h);
+            (avail_w.to_bits(), th.size.to_bits(), th.dark).hash(&mut h);
             h.finish()
         };
-        let cached =
-            (d.heights_key == key && q.is_none() && d.heights.len() == parsed.blocks.len())
-                .then(|| d.heights.clone());
+        // heights by what each block is made of: an edit lays out again only what it changed
+        let cached = (d.heights_key == key && q.is_none()).then(|| {
+            parsed
+                .hashes
+                .iter()
+                .map(|h| d.heights.get(h).copied().unwrap_or(f32::NAN))
+                .collect::<Vec<f32>>()
+        });
+        let large = d.text.len() > crate::doc::LARGE;
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(("preview", id.as_str()))
             .auto_shrink(false);
@@ -2130,6 +2155,7 @@ impl App {
                     r.query = q.as_deref();
                     r.current = current;
                     r.cached = cached.as_deref();
+                    r.estimate = large && q.is_none();
                     r.document(ui, &parsed);
                     out = r.out;
                 });
@@ -2139,10 +2165,21 @@ impl App {
         });
         let out = sout.inner;
         d.anchors = out.anchors;
-        d.heights = out.heights;
+        d.heights = parsed
+            .hashes
+            .iter()
+            .zip(&out.heights)
+            .filter(|(_, h)| h.is_finite())
+            .map(|(k, h)| (*k, *h))
+            .collect();
         d.heights_key = key;
+        let shift = out.shift;
         d.heading_y = out.heading_y;
         d.preview_off = sout.state.clamped_offset().y;
+        if shift.abs() > 0.5 && d.preview_goto.is_none() {
+            d.preview_goto = Some(d.preview_off + shift);
+            self.last_pv_off = d.preview_off + shift;
+        }
         d.preview_size = (sout.content_size.y, sout.inner_rect.height());
         self.preview_rect = sout.inner_rect;
         self.footnote_y = out.footnote_y;
@@ -2173,16 +2210,17 @@ impl App {
             && self.driver == Driver::Preview
             && (d.preview_off - self.last_pv_off).abs() > 0.5
         {
-            if let Some(g) = &self.ed_galley {
+            if let Some(g) = &self.ed_geo {
                 let max = (d.preview_size.0 - d.preview_size.1).max(0.0);
+                let bottom = g.line_to_y(g.total as f32);
                 let y = if d.preview_off >= max - 1.0 && max > 0.0 {
-                    f32::MAX
+                    bottom
                 } else {
-                    let end = (d.line_starts().len(), d.preview_size.0);
+                    let end = (g.total, d.preview_size.0);
                     let line = y_to_line(&d.anchors, d.preview_off, end);
-                    editor::line_y(g, d.line_starts(), line)
+                    g.line_to_y(line)
                 };
-                d.editor_goto = Some(y.min(g.rect.height()));
+                d.editor_goto = Some(y.min(bottom));
             }
         }
         self.last_pv_off = d.preview_off;
@@ -2747,3 +2785,4 @@ fn entries_ui(ui: &mut Ui, entries: &[Entry], out: &mut Vec<Action>) {
         }
     }
 }
+

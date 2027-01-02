@@ -131,6 +131,9 @@ pub struct Parsed {
     pub headings: Vec<Heading>,
     /// In the order of their numbers.
     pub footnotes: Vec<Footnote>,
+    /// Hash of the source of each top-level block: its preview height is kept by it, so an
+    /// edit lays out again only the blocks it changed.
+    pub hashes: Vec<u64>,
 }
 
 impl Parsed {
@@ -897,10 +900,23 @@ pub fn parse(text: &str) -> Parsed {
         })
         .collect();
     footnotes.sort_by_key(|f| f.num);
+    // what each top-level block was made from: its lines up to the next block
+    let ls = &b.line_starts;
+    let at = |l: usize| ls.get(l).copied().unwrap_or(text.len()).min(text.len());
+    let hashes = (0..blocks.len())
+        .map(|i| {
+            let a = at(blocks[i].line);
+            let e = blocks.get(i + 1).map_or(text.len(), |n| at(n.line)).max(a);
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(&text.as_bytes()[a..e], &mut h);
+            std::hash::Hasher::finish(&h)
+        })
+        .collect();
     Parsed {
         blocks,
         headings: b.headings,
         footnotes,
+        hashes,
     }
 }
 

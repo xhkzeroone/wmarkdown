@@ -75,7 +75,7 @@ pub struct Doc {
     /// Height of the preview content and of its view.
     pub preview_size: (f32, f32),
     /// Heights of the preview's top-level blocks, and what they were measured for.
-    pub heights: Vec<f32>,
+    pub heights: std::collections::HashMap<u64, f32>,
     pub heights_key: u64,
     /// Content y of each heading in the preview.
     pub heading_y: Vec<f32>,
@@ -85,7 +85,21 @@ pub struct Doc {
     pub welcome: bool,
     /// Char index of the start of every line (for the editor), with the generation it is for.
     line_starts: (u64, Vec<usize>),
+    /// When `text` last changed: a large text is parsed again (preview, outline, counts)
+    /// only once typing has paused.
+    pub last_edit: Option<std::time::Instant>,
+    /// Large text: the lines of it in the editor, and our own undo (the editor's is lost each
+    /// time the window moves).
+    pub win: Option<crate::editor::Win>,
+    pub undo: Vec<crate::editor::Edit>,
+    pub redo: Vec<crate::editor::Edit>,
 }
+
+/// Texts longer than this are edited through a window of lines, and their preview, outline
+/// and counts follow only once typing pauses.
+pub const LARGE: usize = 128 * 1024;
+/// Pause in typing after which a large text is parsed again.
+pub const SETTLE: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Write to a temp file, then rename over the target.
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -204,12 +218,16 @@ impl Doc {
             mm_drag: Default::default(),
             anchors: vec![],
             preview_size: (0.0, 0.0),
-            heights: vec![],
+            heights: Default::default(),
             heights_key: 0,
             heading_y: vec![],
             pending_anchor: None,
             welcome: false,
             line_starts: (0, vec![]),
+            last_edit: None,
+            win: None,
+            undo: vec![],
+            redo: vec![],
         }
     }
 
@@ -273,6 +291,7 @@ impl Doc {
     /// Call after `text` was changed.
     pub fn edited(&mut self) {
         self.generation += 1;
+        self.last_edit = Some(std::time::Instant::now());
         self.modified = hash(&self.text) != self.saved_hash;
     }
 
@@ -303,6 +322,8 @@ impl Doc {
     pub fn parsed(&mut self) -> Rc<Parsed> {
         match &self.parsed {
             Some((g, p)) if *g == self.generation => p.clone(),
+            // a large text while it is being typed: the last parse, until typing pauses
+            Some((_, p)) if !self.settled() => p.clone(),
             _ => {
                 let p = Rc::new(crate::md::parse(&self.text));
                 self.parsed = Some((self.generation, p.clone()));
@@ -311,14 +332,30 @@ impl Doc {
         }
     }
 
+    /// Not typing in a large text: what follows the text (preview, outline, counts, minimap)
+    /// can be brought up to date. Else the time left until it can.
+    pub fn settled(&self) -> bool {
+        self.wait().is_none()
+    }
+
+    pub fn wait(&self) -> Option<std::time::Duration> {
+        if self.text.len() <= LARGE {
+            return None;
+        }
+        let e = self.last_edit?.elapsed();
+        (e < SETTLE).then(|| SETTLE - e)
+    }
+
     /// Char index where each line starts.
     pub fn line_starts(&mut self) -> &[usize] {
         if self.line_starts.0 != self.generation {
+            let b = self.text.as_bytes();
             let mut v = vec![0];
-            for (i, c) in self.text.chars().enumerate() {
-                if c == '\n' {
-                    v.push(i + 1);
-                }
+            let (mut at, mut chars) = (0, 0);
+            for nl in memchr::memchr_iter(b'\n', b) {
+                chars += count_chars_bytes(&b[at..=nl]);
+                at = nl + 1;
+                v.push(chars);
             }
             self.line_starts = (self.generation, v);
         }
@@ -336,12 +373,67 @@ impl Doc {
     }
 }
 
+/// Chars in `b` (UTF-8), 8 bytes at a time.
+pub fn count_chars_bytes(b: &[u8]) -> usize {
+    // a continuation byte is 10xxxxxx (bit 7 set, bit 6 clear)
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let mut chunks = b.chunks_exact(8);
+    let mut cont = 0usize;
+    for c in &mut chunks {
+        let w = u64::from_le_bytes(c.try_into().unwrap());
+        cont += (w & !(w << 1) & HI).count_ones() as usize;
+    }
+    cont += chunks.remainder().iter().filter(|&&x| x & 0xC0 == 0x80).count();
+    b.len() - cont
+}
+
 /// Byte offset of char index `c` in `s`.
 pub fn byte_of(s: &str, c: usize) -> usize {
-    s.char_indices().nth(c).map_or(s.len(), |(b, _)| b)
+    const BLOCK: usize = 4096;
+    let b = s.as_bytes();
+    let (mut at, mut left) = (0, c);
+    while at + BLOCK <= b.len() {
+        let n = count_chars_bytes(&b[at..at + BLOCK]);
+        if n > left {
+            break;
+        }
+        left -= n;
+        at += BLOCK;
+    }
+    // the block may start inside a character counted in the block before: step back to its
+    // start, which then comes first again
+    if !s.is_char_boundary(at) {
+        while !s.is_char_boundary(at) {
+            at -= 1;
+        }
+        left += 1;
+    }
+    s[at..].char_indices().nth(left).map_or(s.len(), |(i, _)| at + i)
 }
 
 /// Char index of byte offset `b` in `s`.
 pub fn char_of(s: &str, b: usize) -> usize {
-    s[..b.min(s.len())].chars().count()
+    count_chars_bytes(&s.as_bytes()[..b.min(s.len())])
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::*;
+
+    #[test]
+    fn byte_of_and_char_of_match_the_slow_way() {
+        let s: String = (0..3000).map(|i| format!("dòng {i} {}\n", "é😀".repeat(i % 7))).collect();
+        for c in (0..s.chars().count() + 3).step_by(97) {
+            assert_eq!(byte_of(&s, c), s.char_indices().nth(c).map_or(s.len(), |(b, _)| b), "{c}");
+        }
+        for (b, _) in s.char_indices().step_by(89) {
+            assert_eq!(char_of(&s, b), s[..b].chars().count());
+        }
+        let mut d = Doc::empty(1);
+        d.text = s.clone();
+        let slow: Vec<usize> = std::iter::once(0)
+            .chain(s.chars().enumerate().filter(|(_, c)| *c == '\n').map(|(i, _)| i + 1))
+            .collect();
+        assert_eq!(d.line_starts(), &slow[..]);
+    }
 }
