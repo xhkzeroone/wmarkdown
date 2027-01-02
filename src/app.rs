@@ -881,6 +881,7 @@ impl App {
         if mode.shows_preview() {
             if let Some(y) = d.heading_y.get(i) {
                 d.preview_goto = Some((y - 12.0).max(0.0));
+                d.outline_pick = Some((i, None));
             }
         }
         if mode.shows_editor() {
@@ -1705,8 +1706,18 @@ impl App {
         let mode = d.mode;
         // the heading the reader is in
         let current = if mode.shows_preview() {
+            // the heading just picked, until the preview leaves where the jump put it
+            if let Some((i, at)) = d.outline_pick {
+                match at {
+                    None if d.preview_goto.is_none() => d.outline_pick = Some((i, Some(d.preview_off))),
+                    Some(o) if (d.preview_off - o).abs() > 1.0 => d.outline_pick = None,
+                    _ => {}
+                }
+            }
             let top = d.preview_off + 24.0;
-            d.heading_y.iter().rposition(|y| *y <= top)
+            d.outline_pick
+                .map(|p| p.0)
+                .or_else(|| d.heading_y.iter().rposition(|y| *y <= top))
         } else {
             let line = d.line_of_char(d.cursor.0);
             parsed.headings.iter().rposition(|h| h.line <= line)

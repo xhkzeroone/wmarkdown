@@ -62,6 +62,10 @@ pub struct Doc {
     pub editor_off: f32,
     /// Scroll to set on the next frame.
     pub preview_goto: Option<f32>,
+    /// Heading picked in the outline, and the preview offset the jump landed on: it stays the
+    /// outline's current row until the preview scrolls away (a heading near the end cannot come
+    /// to the top, so the offset alone would still point at one above it).
+    pub outline_pick: Option<(usize, Option<f32>)>,
     pub editor_goto: Option<f32>,
     /// Top of each top-level block in the preview, content coordinates: (source line, y).
     pub anchors: Vec<(usize, f32)>,
@@ -191,6 +195,7 @@ impl Doc {
             preview_off: 0.0,
             editor_off: 0.0,
             preview_goto: None,
+            outline_pick: None,
             editor_goto: None,
             anchors: vec![],
             preview_size: (0.0, 0.0),
