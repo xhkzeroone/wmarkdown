@@ -6,6 +6,12 @@ Windows 11 style Markdown viewer and editor for Linux (KDE Plasma 6 on Wayland f
 [`syntect`](https://crates.io/crates/syntect) for code highlighting. Every file is a tab in the
 title bar, like the other w11ui apps. The binary is `wmd`.
 
+- **Big documents stay instant**: a 1.8 MB file with 6 000 headings opens in 0.12 s, and a key
+  typed in it takes 6–8 ms even with the preview beside it (it was 440 ms): typing comes first,
+  the preview and the outline catch up when you pause. See [Large files](#large-files).
+- **Split** editing with the preview scrolled along, an outline to jump through headings, a
+  **minimap** beside the editor (View › Minimap), export to HTML and PDF.
+
 ![A Markdown file with an outline, an image and a table](docs/screenshots/main.png)
 
 | Split: source and preview, scrolled together | Find |
@@ -66,6 +72,27 @@ xdg-mime default wmarkdown.desktop text/markdown
 - Plasma Global Menu (File, Edit, View, Help) when the Global Menu applet or the decoration
   button is used.
 - KDE accent color, light and dark theme following the system. English and Vietnamese.
+
+## Large files
+Long documents (changelogs, generated docs, books in one file) open at once and typing in them
+stays instant; the rest of the window catches up when you pause:
+
+- **The editor lays out only what is on screen.** Files over 128 KB are edited through a window
+  of about 800 lines around the view (room left for the rest, moved as you scroll), with its own
+  undo history; Ctrl+A still selects the whole file.
+- **Typing comes first.** While you type, the preview, outline, word count and minimap keep what
+  they showed and follow 1.5 s after typing pauses.
+- **The preview lays out only what changed.** Block heights are kept by what each block is made
+  of, so after an edit only the changed blocks are laid out again; blocks far off screen that were
+  never shown get an estimated height instead of being laid out on opening.
+- The outline draws only the headings on screen, even with thousands of them.
+
+Measured here with a 1.8 MB file (96 000 lines, 6 000 headings):
+
+| | Before | Now |
+|---|---|---|
+| Open (first frame) | 0.5–1.4 s | 0.12 s |
+| One key typed (Edit / Split) | 85 / 440 ms | 6–8 ms |
 
 ## Live tile
 
