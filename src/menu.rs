@@ -38,6 +38,7 @@ pub enum Action {
     SetMode(Mode),
     ToggleMode,
     ToggleOutline,
+    ToggleMinimap,
     ToggleStatusBar,
     ZoomIn,
     ZoomOut,
@@ -52,6 +53,7 @@ pub struct MenuState {
     pub mode: Mode,
     pub outline: bool,
     pub status_bar: bool,
+    pub minimap: bool,
     pub has_path: bool,
     pub recent: Vec<String>,
     pub lang: String,
@@ -274,6 +276,9 @@ pub fn build(st: &MenuState) -> Vec<(String, Vec<Entry>)> {
             "",
         )
         .checked(st.outline),
+        item(tr!("act.minimap"), ToggleMinimap, &[], "")
+            .checked(st.minimap)
+            .enabled(st.mode != Mode::View),
         item(tr!("act.status_bar"), ToggleStatusBar, &[], "").checked(st.status_bar),
         Entry::Sep,
         Entry::Sub {

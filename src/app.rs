@@ -1169,6 +1169,10 @@ impl App {
                 self.settings.status_bar = d.status_bar;
                 self.settings.save();
             }
+            ToggleMinimap => {
+                self.settings.minimap = !self.settings.minimap;
+                self.settings.save();
+            }
             ZoomIn => self.set_zoom(settings::zoom_step(self.docs[self.active].zoom, true)),
             ZoomOut => self.set_zoom(settings::zoom_step(self.docs[self.active].zoom, false)),
             ZoomReset => self.set_zoom(100),
@@ -1280,6 +1284,7 @@ impl App {
             mode: d.mode,
             outline: d.outline,
             status_bar: d.status_bar,
+            minimap: self.settings.minimap,
             has_path: d.path.is_some(),
             recent: self.settings.recent.iter().map(|p| tilde(p)).collect(),
             lang: w11ui::i18n::current(),
@@ -2012,6 +2017,7 @@ impl App {
         if split && hovered && scrolling {
             self.driver = Driver::Editor;
         }
+        let minimap = self.settings.minimap;
         let d = &mut self.docs[self.active];
         let r = egui::Frame::new()
             // pane inset 12 (the scrollbar keeps the right edge)
@@ -2023,7 +2029,7 @@ impl App {
             })
             .fill(ui.visuals().panel_fill)
             .show(ui, |ui| {
-                editor::show(ui, d, &font, &colors, req, self.ti.as_ref())
+                editor::show(ui, d, &font, &colors, req, self.ti.as_ref(), minimap)
             })
             .inner;
         self.editor_focused = r.focused;

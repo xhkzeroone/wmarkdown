@@ -203,6 +203,7 @@ pub fn show(
     colors: &Colors,
     req: Req,
     ti: Option<&w11ui::textinput::TextInput>,
+    minimap: bool,
 ) -> EdOut {
     let id = Id::unique(("editor", d.id.as_str()));
     let ctx = ui.ctx().clone();
@@ -241,13 +242,18 @@ pub fn show(
         out: None,
     };
     let sout = scroll.show(ui, |ui| {
-        let size = ui.available_size();
+        let mut size = ui.available_size();
+        // the text wraps before the minimap
+        let minimap = minimap && size.x > w11ui::minimap::RESERVE + 200.0;
+        if minimap {
+            size.x -= w11ui::minimap::RESERVE;
+        }
         let out = TextEdit::multiline(&mut d.text)
             .id(id)
             .frame(egui::Frame::NONE)
             .margin(egui::Margin::ZERO)
             .font(font.clone())
-            .desired_width(f32::INFINITY)
+            .desired_width(if minimap { size.x } else { f32::INFINITY })
             .min_size(size)
             .lock_focus(true)
             .layouter(&mut layouter)
@@ -281,7 +287,68 @@ pub fn show(
     res.content_h = sout.content_size.y;
     res.view_h = sout.inner_rect.height();
     d.editor_off = res.offset;
+    if minimap
+        && sout.inner_rect.width() > w11ui::minimap::RESERVE + 200.0
+        && let Some(g) = res.galley.clone()
+    {
+        minimap_show(ui, d, &g, colors, sout.inner_rect, res.offset);
+    }
     res
+}
+
+/// The minimap at the right of the editor: the lines in the editor's colors, click / drag to
+/// scroll.
+fn minimap_show(ui: &mut Ui, d: &mut Doc, g: &Arc<Galley>, colors: &Colors, inner: Rect, off: f32) {
+    let (first, last) = {
+        let cs = d.line_starts();
+        (line_at(g, cs, off), line_at(g, cs, off + inner.height()))
+    };
+    if d.mm_starts.0 != d.generation {
+        d.mm_starts = (d.generation, w11ui::minimap::line_starts(&d.text));
+    }
+    let starts = &d.mm_starts.1;
+    let secs = &g.job.sections;
+    // the colors of the laid out text that fall in line i
+    let line_colors = |i: usize, t: &str, out: &mut Vec<(std::ops::Range<usize>, Color32)>| {
+        let Some(&ls) = starts.get(i) else { return };
+        let le = ls + t.len();
+        let mut k = secs.partition_point(|s| s.byte_range.end.0 <= ls);
+        while let Some(s) = secs.get(k) {
+            let (a, b) = (s.byte_range.start.0, s.byte_range.end.0);
+            if a >= le {
+                break;
+            }
+            let c = s.format.color;
+            if c != colors.text {
+                out.push((a.max(ls) - ls..b.min(le) - ls, c));
+            }
+            k += 1;
+        }
+    };
+    let src = w11ui::minimap::TextLines {
+        text: &d.text,
+        starts,
+        first: 0,
+        total: starts.len(),
+        colors: Some(&line_colors),
+        blocks: None,
+    };
+    let view = w11ui::minimap::View { first, count: last - first };
+    let bg = ui.visuals().panel_fill;
+    let go = w11ui::minimap::show(
+        ui,
+        w11ui::minimap::rect_in(inner),
+        &src,
+        &view,
+        &mut d.mm_drag,
+        colors.text,
+        bg,
+    );
+    if let Some(l) = go {
+        let y = line_y(g, d.line_starts(), l);
+        d.editor_goto = Some(y);
+        ui.ctx().request_repaint();
+    }
 }
 
 /// y of the start of `line` in the editor's galley (content coordinates).

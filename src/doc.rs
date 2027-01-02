@@ -67,6 +67,9 @@ pub struct Doc {
     /// to the top, so the offset alone would still point at one above it).
     pub outline_pick: Option<(usize, Option<f32>)>,
     pub editor_goto: Option<f32>,
+    /// Byte offset of each line, for the minimap (`line_starts` counts chars).
+    pub mm_starts: (u64, Vec<usize>),
+    pub mm_drag: w11ui::minimap::Drag,
     /// Top of each top-level block in the preview, content coordinates: (source line, y).
     pub anchors: Vec<(usize, f32)>,
     /// Height of the preview content and of its view.
@@ -197,6 +200,8 @@ impl Doc {
             preview_goto: None,
             outline_pick: None,
             editor_goto: None,
+            mm_starts: (u64::MAX, vec![]),
+            mm_drag: Default::default(),
             anchors: vec![],
             preview_size: (0.0, 0.0),
             heights: vec![],

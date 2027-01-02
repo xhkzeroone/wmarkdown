@@ -20,6 +20,8 @@ pub struct Settings {
     pub editor_size: f32,
     pub outline: bool,
     pub status_bar: bool,
+    /// The minimap beside the editor's scroll bar.
+    pub minimap: bool,
     /// Mode of a file when it is opened.
     pub open_mode: Mode,
     /// Language code; empty = from the environment.
@@ -35,6 +37,7 @@ impl Default for Settings {
             editor_size: 13.5,
             outline: true,
             status_bar: true,
+            minimap: false,
             open_mode: Mode::View,
             language: String::new(),
             recent: vec![],

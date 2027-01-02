@@ -44,6 +44,7 @@ act:
   link: Link
   toggle_mode: Switch between reading and editing
   outline: Outline
+  minimap: Minimap
   status_bar: Status bar
   zoom: Zoom
   zoom_in: Zoom in

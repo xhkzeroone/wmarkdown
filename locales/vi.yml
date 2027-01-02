@@ -44,6 +44,7 @@ act:
   link: Liên kết
   toggle_mode: Chuyển giữa đọc và soạn
   outline: Mục lục
+  minimap: Bản đồ nhỏ (minimap)
   status_bar: Thanh trạng thái
   zoom: Thu phóng
   zoom_in: Phóng to
